@@ -867,12 +867,12 @@ function carteraStats(r) {
   const out = r.SD.map((si, sd) => { let tot = 0, buy = 0; for (let i = 0; i < nc; i++) { const b = r.cliBuy[sd][i] & r.mmask; if (inC[i] || b) tot++; if (b) buy++; } return {tot, buy, no: tot - buy}; });
   return {out, prodFilter, fromMaster: !!cart};
 }
-function nbCards(r, stc) {
-  if (r.noDataA || !r.nb2.endM) return `<div class="kpi alert stc" id="kpi-nocli"><span class="t">Clientes no compradores</span><span class="v num">—</span><span class="c"><span class="flat">${esc(sL(S.A))} todavía no tiene datos de ${esc(r.perL || 'ese período')}</span></span></div><div class="kpi stc" id="kpi-inact"><span class="t">Clientes inactivos</span><span class="v num">—</span></div>`;
+function nbCards(r, stc, noIna) {
+  if (r.noDataA || !r.nb2.endM) return `<div class="kpi alert stc" id="kpi-nocli"><span class="t">Clientes no compradores</span><span class="v num">—</span><span class="c"><span class="flat">${esc(sL(S.A))} todavía no tiene datos de ${esc(r.perL || 'ese período')}</span></span></div>${noIna ? '' : '<div class="kpi stc" id="kpi-inact"><span class="t">Clientes inactivos</span><span class="v num">—</span></div>'}`;
   const nb = r.nb2, hasB = S.B >= 0, rng = nb.endM === 1 ? 'julio' : 'jul–' + MES[nb.endM - 1].toLowerCase(), pc = nb.base ? nf1.format(nb.lost.length / nb.base * 100) + ' %' : '—';
   const tg = stc ? 'div' : 'button', on = t => !stc && S.metric === 'nocli' && (S.nbTab === 'ina') === (t === 'ina');
   return `<${tg} class="kpi alert ${on('was') ? 'sel' : ''} ${stc ? 'stc' : ''}" ${stc ? '' : 'data-metric="nocli" data-nbt="was" title="Ver el listado"'} id="kpi-nocli"><span class="t">Clientes no compradores</span><span class="v num">${nf0.format(nb.lost.length)}</span><span class="c"><span class="flat">${hasB ? `compraban en ${esc(sL(S.B))} · sin compras ${esc(rng)} ${esc(sL(S.A))}` : 'elegí una temporada para comparar'}</span></span>${hasB ? `<span class="c"><span class="flat"><b>${pc}</b> de los ${nf0.format(nb.base)} que compraban en ${esc(sL(S.B))}</span></span>` : ''}</${tg}>
-  <${tg} class="kpi ${on('ina') ? 'sel' : ''} ${stc ? 'stc' : ''}" ${stc ? '' : 'data-metric="nocli" data-nbt="ina" title="Ver el listado"'} id="kpi-inact"><span class="t">Clientes inactivos</span><span class="v num">${nf0.format(nb.ina.length)}</span><span class="c"><span class="flat">sin compras ni en ${esc(hasB ? sL(S.B) : '—')} ni ${esc(rng)} ${esc(sL(S.A))}</span></span></${tg}>`;
+${noIna ? '' : `  <${tg} class="kpi ${on('ina') ? 'sel' : ''} ${stc ? 'stc' : ''}" ${stc ? '' : 'data-metric="nocli" data-nbt="ina" title="Ver el listado"'} id="kpi-inact"><span class="t">Clientes inactivos</span><span class="v num">${nf0.format(nb.ina.length)}</span><span class="c"><span class="flat">sin compras ni en ${esc(hasB ? sL(S.B) : '—')} ni ${esc(rng)} ${esc(sL(S.A))}</span></span></${tg}>`}`;
 }
 function kpiHtml(r, only, staticCards) {
   const cs = {out: r.cs, prodFilter: r.prodFilter, fromMaster: r.fromMaster}, hasB = S.B >= 0, ex = hasB ? 2 : 1;
@@ -900,7 +900,7 @@ function kpiHtml(r, only, staticCards) {
     card('cc', 'Contribución', sd => tval(r, 'cc', sd), 'money'),
     card('totcli', 'Total de clientes', sd => cs.out[sd].tot, 'int', totNote),
     card('cli', 'Clientes compradores', sd => cs.out[sd].buy, 'int', 'compraron en el período'),
-    nbCards(r, staticCards)
+    nbCards(r, staticCards, !(only && only.includes('totcli')))
   ];
   return (only ? all.filter((x, i) => only.includes(['cas','fn','mb','cc','totcli','cli','nocli'][i])) : all).join('');
 }
@@ -1049,14 +1049,14 @@ function evoHtml(r) {
 function nobuyHtml(r) {
   if (r.noDataA) return `<div class="hd"><div><h2>Clientes no compradores</h2></div><button class="link" data-metric="cas">Cerrar ✕</button></div><p class="empty">${esc(sL(S.A))} todavía no tiene datos de ${esc(r.perL || 'ese período')}, así que no se puede saber quién dejó de comprar.</p>`;
   const was = r.nb2.lost.slice().sort((a, b) => b.casB - a.casB || b.fnB - a.fnB), ina = r.nb2.ina.slice().sort((a, b) => clean(D.dims[cliDim].values[a.i]).localeCompare(clean(D.dims[cliDim].values[b.i])));
-  const L = S.nbTab === 'ina' ? ina : was, show = S.nbAll ? L : L.slice(0, 25), hasB = S.B >= 0, estTd = buyEst(r);
+  S.nbTab = 'was'; const L = was, show = S.nbAll ? L : L.slice(0, 25), hasB = S.B >= 0, estTd = buyEst(r);
   const PB = hasB ? parBlock(r.nb2.lost.map(x => ({i: x.i, casA: 0, casB: x.casB})), false, true, 'no compradores') : null;
   const allB = []; if (hasB) for (let i = 0; i < r.fullCasB.length; i++) if (r.fullCasB[i] > 0) allB.push({i, casB: r.fullCasB[i]}); const mB = acumOf(hasB ? paretoOf(allB, 'casB') : null);
   const cart = D.cartera ? new Map(D.cartera.dims) : new Map(), idx = D._cartIdx || new Map();
   const info = (ci, k) => { const di = findDim(k); if (di < 0 || !cart.has(di)) return ''; const ki = idx.get(ci); return ki == null ? '' : clean(D.dims[di].values[cart.get(di)[ki]]); };
-  return `<div class="hd"><div><h2>Clientes no compradores e inactivos</h2><p class="sub">No compradores = compraban en ${esc(sL(S.B))} y no compraron nada desde julio hasta el último mes elegido de ${esc(sL(S.A))}. Inactivos = no compraban en ${esc(sL(S.B))} y tampoco compraron en ${esc(sL(S.A))}. Respetan todos los filtros de arriba.</p></div><button class="link" data-metric="cas">Cerrar ✕</button></div>
+  return `<div class="hd"><div><h2>Clientes no compradores</h2><p class="sub">No compradores = compraban en ${esc(sL(S.B))} y no compraron nada desde julio hasta el último mes elegido de ${esc(sL(S.A))}. Respetan todos los filtros de arriba.</p></div><button class="link" data-metric="cas">Cerrar ✕</button></div>
   ${PB ? PB.html : ''}
-  <div class="tabs" style="margin-top:16px"><button class="${S.nbTab !== 'ina' ? 'on' : ''}" data-nb="was">Clientes no compradores · ${nf0.format(was.length)}</button><button class="${S.nbTab === 'ina' ? 'on' : ''}" data-nb="ina">Inactivos · ${nf0.format(ina.length)}</button></div>
+  
   <div class="scroll cmp"><table class="tbl"><thead><tr>${preTh()}${S.nbTab !== 'ina' && hasB ? `<th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button title="Dónde estaba en el Pareto de todos los compradores de ${esc(sL(S.B))}">Acum. ${esc(sL(S.B))}<br>como comprador</button></th><th class="r"><button>Facturación ${esc(sL(S.B))}</button></th>` : ''}${estTh()}</tr></thead><tbody>
   ${show.map(x => `<tr style="cursor:default">${preTd(x.i)}${S.nbTab !== 'ina' && hasB ? `<td class="r"><b>${fmt(x.casB, 'int')}</b></td>${acTd(mB, x.i)}<td class="r">${fmt(x.fnB, 'money')}</td>` : ''}${estTd(x.i)}</tr>`).join('')}</tbody></table></div>${estNote}
   ${L.length ? '' : '<p class="empty">No hay clientes en este grupo con los filtros actuales.</p>'}${L.length > 25 ? `<button class="link more" id="nbMore">${S.nbAll ? 'Ver menos' : 'Ver los ' + nf0.format(L.length)}</button>` : ''}`;
