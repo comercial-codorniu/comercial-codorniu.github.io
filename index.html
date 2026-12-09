@@ -1177,18 +1177,18 @@ function cliHtml(r) {
   if (cliDim < 0) return '';
   if (S.B < 0) return `<h2>Clientes</h2><p class="empty">Elegí una temporada para comparar y ver clientes nuevos y perdidos.</p>`;
   if (r.noDataA) return `<h2>Clientes</h2><p class="empty">${esc(sL(S.A))} todavía no tiene datos de ${esc(r.perL || 'ese período')}: no hay clientes nuevos ni que hayan dejado de comprar para mostrar.</p>`;
-  const L = {all:[], new:[], lost:[], up:[], down:[]}, cA = r.casP[0], cB = r.casP[1];
+  const L = {all:[], buy:[], new:[], lost:[], up:[], down:[]}, cA = r.casP[0], cB = r.casP[1];
   for (let i = 0; i < r.nc; i++) {
     const ba = r.cliBuy[0][i] & r.mmask, bb = r.cliBuy[1][i] & r.mmask, fb = r.fullB[i]; if (!ba && !bb && !fb) continue;
     const x = {i, ca: cA[i], cb: cB[i], fa: r.CF[i * 2], fb: r.CF[i * 2 + 1]};
-    x.st = ba && !fb ? 'new' : fb && !ba ? 'lost' : ''; L.all.push({...x, k: x.ca * 1e7 + x.cb});
+    x.st = ba && !fb ? 'new' : fb && !ba ? 'lost' : ''; L.all.push({...x, k: x.ca * 1e7 + x.cb}); if (ba) L.buy.push({...x, k: x.ca * 1e7 + x.fa / 1e9});
     if (ba && !fb) L.new.push({...x, k: x.ca}); else if (fb && !ba) L.lost.push({...x, k: x.cb}); else if (ba && bb) { if (x.ca > x.cb) L.up.push({...x, k: x.ca - x.cb}); else if (x.ca < x.cb) L.down.push({...x, k: x.cb - x.ca}); }
   }
   Object.values(L).forEach(l => l.sort((p, q) => q.k - p.k));
   const estTd = buyEst(r);
   const AL = L.all.map(x => ({i: x.i, casA: x.ca, casB: x.cb})), mA = acumOf(paretoOf(AL, 'casA')), mB = acumOf(paretoOf(AL, 'casB'));
-  const T = {all:'Todos', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}, l = L[S.cliTab];
-  const sub = {all: `Todos los clientes con compras en ${esc(sL(S.A))} o ${esc(sL(S.B))}, ordenados por CAS de ${esc(sL(S.A))}. Respetan todos los filtros de arriba.`, new: r.subP ? `No habían comprado en ${esc(r.perL)} ${esc(sL(S.B))}. Ordenados por CAS.` : `No habían comprado en toda la temporada ${esc(sL(S.B))}. Ordenados por CAS.`, lost: `Compraban en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.B))} y no compraron en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.A))}. Ordenados por CAS de ${esc(sL(S.B))}.`, up: `Ordenados por cuántos CAS sumaron contra ${esc(sL(S.B))}, mismos meses.`, down: `Ordenados por cuántos CAS perdieron contra ${esc(sL(S.B))}, mismos meses.`}[S.cliTab];
+  const T = {all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}, l = L[S.cliTab];
+  const sub = {all: `Todos los clientes con compras en ${esc(sL(S.A))} o ${esc(sL(S.B))}, ordenados por CAS de ${esc(sL(S.A))}. Respetan todos los filtros de arriba.`, buy: `Clientes que compraron en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.A))}, ordenados por CAS. Respetan todos los filtros de arriba.`, new: r.subP ? `No habían comprado en ${esc(r.perL)} ${esc(sL(S.B))}. Ordenados por CAS.` : `No habían comprado en toda la temporada ${esc(sL(S.B))}. Ordenados por CAS.`, lost: `Compraban en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.B))} y no compraron en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.A))}. Ordenados por CAS de ${esc(sL(S.B))}.`, up: `Ordenados por cuántos CAS sumaron contra ${esc(sL(S.B))}, mismos meses.`, down: `Ordenados por cuántos CAS perdieron contra ${esc(sL(S.B))}, mismos meses.`}[S.cliTab];
   return `<div class="hd"><div><h2>Clientes</h2><p class="sub">${sub} Clic en un cliente para abrir su ficha.</p></div><button class="btn" data-tab="cli">Ver análisis de clientes →</button></div>
   <div class="tabs">${Object.keys(T).map(k => `<button class="${S.cliTab === k ? 'on' : ''}" data-cli="${k}">${T[k]} · ${L[k].length}</button>`).join('')}</div>
   <div class="scroll cliall"><table class="tbl"><thead><tr>${preTh()}<th class="r"><button>CAS ${esc(sL(S.A))}</button></th><th class="r"><button>Acum. ${esc(sL(S.A))}</button></th><th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button>Acum. ${esc(sL(S.B))}</button></th><th class="r"><button>Variación CAS</button></th><th class="r"><button>Fact. ${esc(sL(S.A))}</button></th>${estTh()}</tr></thead><tbody>
