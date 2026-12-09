@@ -206,6 +206,7 @@ tr.sel td{background:#f6eef1}
 .dlg .box{background:var(--bg);border-radius:16px;max-width:560px;width:100%;padding:22px;max-height:calc(100vh - 32px);overflow:auto}
 .dlg h3{margin:0 0 6px;font-size:22px}
 .encf{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 0}.encf input{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-weight:400;color:var(--ink)}
+.pwwrap{position:relative;display:block}.pwwrap input{width:100%;box-sizing:border-box;padding-right:76px!important}.pweye{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--wine);font-weight:600;font-size:13px;cursor:pointer;padding:4px 6px}
 .pwbox{max-width:420px;margin:60px auto;text-align:center;display:grid;gap:12px}.pwbox input{font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-align:center}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;margin:14px 0;cursor:pointer}
 .drop.over{border-color:var(--wine);background:var(--hi)}
@@ -2009,7 +2010,7 @@ function encMode() {
     const go = async () => { const pw = $('pwIn').value; if (!pw) return; $('pwGo').disabled = true; $('pwMsg').style.color = 'var(--mute)'; $('pwMsg').textContent = 'Abriendo…';
       try { await encLoad(pw); try { ($('pwRem') && $('pwRem').checked ? localStorage : sessionStorage).setItem('dash-pw', pw); } catch (e) {} start(); }
       catch (e) { $('pwGo').disabled = false; $('pwMsg').style.color = '#d32f2f'; $('pwMsg').textContent = e.message === 'clave' ? 'La contraseña no es correcta.' : 'No pude abrir los datos. Probá recargar la página.'; } };
-    $('pwGo').addEventListener('click', go); $('pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('pwIn').focus();
+    addEye($('pwIn')); $('pwGo').addEventListener('click', go); $('pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('pwIn').focus();
   };
   let appSig = null;
   const appCheck = async () => { const u = window.DASH_APP_URL || (location.protocol !== 'file:' ? location.href.split('#')[0].split('?')[0] : null); if (!u) return; try { const r = await fetch(u + '?t=' + Date.now(), {method: 'HEAD', cache: 'no-store'}); const sg = (r.headers.get('etag') || '') + (r.headers.get('last-modified') || '') + (r.headers.get('content-length') || ''); if (!r.ok || !sg) return; if (appSig && sg !== appSig) { try { if (encPwMem && !localStorage.getItem('dash-pw')) sessionStorage.setItem('dash-pw', encPwMem); } catch (e) {} location.reload(); } appSig = sg; } catch (e) {} };
@@ -2018,6 +2019,9 @@ function encMode() {
   if (saved) { emptyState('Abriendo los datos…'); encLoad(saved).then(start, e => { try { localStorage.removeItem('dash-pw'); sessionStorage.removeItem('dash-pw'); } catch (x) {} ask(e.message === 'clave' ? 'La contraseña cambió. Ingresá la nueva.' : ''); }); }
   else ask();
 }
+/* ---------- ver / ocultar contraseñas ---------- */
+function addEye(inp) { if (!inp || inp.dataset.eye) return; inp.dataset.eye = '1'; const w = document.createElement('span'); w.className = 'pwwrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp); const b = document.createElement('button'); b.type = 'button'; b.className = 'pweye'; b.textContent = 'Mostrar'; b.title = 'Mostrar u ocultar la contraseña'; b.addEventListener('click', () => { const h = inp.type === 'password'; inp.type = h ? 'text' : 'password'; b.textContent = h ? 'Ocultar' : 'Mostrar'; inp.focus(); }); w.appendChild(b); }
+['ghTok','encPw','encPw2'].forEach(id => addEye($(id)));
 /* ---------- publicación automática en GitHub (GitHub Pages) ---------- */
 const pubGet = () => { try { const c = JSON.parse(localStorage.getItem('dash-gh') || 'null'); return c && c.token ? c : null; } catch (e) { return null; } };
 const pubSet = v => { try { v ? localStorage.setItem('dash-gh', JSON.stringify(v)) : localStorage.removeItem('dash-gh'); } catch (e) {} };
@@ -2060,7 +2064,7 @@ function pubRefreshDlg() {
   st.innerHTML = c ? `<div class="up"><b>Conectado.</b> Se publica solo cada vez que guardás el Excel.${c.last ? ` Última publicación: ${fmtDate(c.last)}` : ''}<br>Link de la página: <a href="${esc(pageUrl(c))}" target="_blank" rel="noopener">${esc(pageUrl(c))}</a></div>` : '';
   if (c) { $('ghUser').value = c.user; $('ghRepo').value = c.repo; }
 }
-$('encBtn').addEventListener('click', () => { ['ghTok','encPw','encPw2'].forEach(id => $(id).value = ''); $('encMsg').innerHTML = ''; $('encGo').disabled = false; pubRefreshDlg(); $('encDlg').classList.add('open'); });
+$('encBtn').addEventListener('click', () => { ['ghTok','encPw','encPw2'].forEach(id => { const el = $(id); el.value = ''; el.type = 'password'; const b = el.parentNode.querySelector('.pweye'); if (b) b.textContent = 'Mostrar'; }); $('encMsg').innerHTML = ''; $('encGo').disabled = false; pubRefreshDlg(); $('encDlg').classList.add('open'); });
 $('encClose').addEventListener('click', () => $('encDlg').classList.remove('open'));
 $('pubOff').addEventListener('click', () => { pubSet(null); pubRefreshDlg(); $('encMsg').innerHTML = '<div>Desconectado. La página web sigue mostrando los últimos datos publicados.</div>'; });
 $('encGo').addEventListener('click', async () => {
@@ -2073,7 +2077,7 @@ $('encGo').addEventListener('click', async () => {
     if (!pw) { msg.innerHTML = '<div class="down">Elegí la contraseña común para ver el tablero.</div>'; $('pubCfg').open = true; return; }
     c = {user, repo, token, pw};
     $('encGo').disabled = true; msg.innerHTML = '<div>Conectando con GitHub…</div>';
-    try { const info = await gh(c, ''); if (!info) throw new Error('No encontré el repositorio "' + repo + '" del usuario "' + user + '". Revisá que estén bien escritos y que el token tenga acceso a ese repositorio.'); } catch (e) { msg.innerHTML = '<div class="down">' + esc(e.message) + '</div>'; $('encGo').disabled = false; return; }
+    try { const info = await gh(c, ''); if (info && info.name) c.repo = info.name; if (info && info.owner && info.owner.login) c.user = info.owner.login; if (!info) throw new Error('No encontré el repositorio "' + repo + '" del usuario "' + user + '". Revisá que estén bien escritos y que el token tenga acceso a ese repositorio.'); } catch (e) { msg.innerHTML = '<div class="down">' + esc(e.message) + '</div>'; $('encGo').disabled = false; return; }
   }
   $('encGo').disabled = true; msg.innerHTML = '<div>Encriptando y subiendo a GitHub…</div>';
   try { c.appHash = have && have.token === c.token ? c.appHash : null; await pubUpload(D, c); pubRefreshDlg(); msg.innerHTML = '<div class="up"><b>Publicado.</b> La primera vez la página tarda 1 o 2 minutos en estar lista.</div>'; }
