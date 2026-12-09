@@ -676,7 +676,7 @@ const nf1 = new Intl.NumberFormat('es-AR',{minimumFractionDigits:1,maximumFracti
 
 let D = null, cliDim = -1;
 const BDG_ACTIVO = false; // presupuesto apagado hasta que la hoja BDG esté abierta por canal
-const S = {evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto','cc']), mxM:'cc', mxSort:{k:'cc', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'fn', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'fn', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
+const S = {evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto','cc']), mxM:'cc', mxSort:{k:'cc', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'cas', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'fn', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
 
 const fmt = (v, k) => {
   if (v == null || !isFinite(v)) return '—';
@@ -1474,7 +1474,7 @@ function paretoHtml(q) {
   const cnt = c => q.par.filter(p => p.abc === c), sh = arr => q.tot ? arr.reduce((s, x) => s + x[q.pk], 0) / q.tot : 0;
   const A = cnt('A'), B = cnt('B'), C = cnt('C'), N = q.par.length;
   const box = (l, arr, txt) => `<div class="abcbox" style="border-color:${ABC_COL[l]}"><b style="color:${l === 'C' ? 'var(--mute)' : ABC_COL[l]}">${l}</b><span><b>${nf0.format(arr.length)}</b> clientes (${nf1.format(N ? arr.length / N * 100 : 0)} %)</span><span>${nf1.format(sh(arr) * 100)} % del total</span><span class="note">${txt}</span></div>`;
-  return `<div class="hd"><div><h2>Pareto de clientes</h2><p class="sub">Clientes de ${esc(sL(S.A))} ordenados de mayor a menor. La línea es el acumulado. Pasá el mouse para ver cada cliente; con un clic, su ficha.</p></div><div class="seg"><button class="${S.parM === 'fn' ? 'on' : ''}" data-pm="fn">Facturación</button><button class="${S.parM === 'cas' ? 'on' : ''}" data-pm="cas">CAS</button><button class="${S.parM === 'cc' ? 'on' : ''}" data-pm="cc">Contribución</button></div></div>
+  return `<div class="hd"><div><h2>Pareto de clientes</h2><p class="sub">Clientes de ${esc(sL(S.A))} ordenados de mayor a menor por CAS. La línea es el acumulado. Pasá el mouse para ver cada cliente; con un clic, su ficha.</p></div></div>
   <div class="fig" style="height:300px"><svg id="pchart" role="img" aria-label="Pareto de clientes"></svg></div>
   <div class="abcs">${box('A', A, 'hacen el primer 80 %')}${box('B', B, 'del 80 % al 95 %')}${box('C', C, 'el último 5 %')}</div>`;
 }
