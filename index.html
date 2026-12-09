@@ -1229,7 +1229,7 @@ function render() {
     <div class="grid2"><section class="card" id="evo"><div class="hd"><div><h2 id="evoT"></h2><p class="sub" id="evoS"></p></div><div class="seg"><button data-cum="0">Mensual</button><button data-cum="1">Acumulado</button></div></div><div class="legend" id="evoL"></div><div class="fig"><svg id="mchart" role="img" aria-label="Evolución mensual"></svg></div></section>
     <section class="card" id="mix"></section></div>
     <section class="card" id="heat"></section>
-    <div class="grid2 even"><section class="card" id="rank"></section><section class="card" id="var"></section></div>
+    <section class="card" id="rank"></section>
     <section class="card" id="cli"></section>`;
     app.dataset.built = 'res';
     new ResizeObserver(() => { if (S.tab === 'res' && S._r) { drawMonthly(S._r); if (['nocli','cli','totcli'].includes(S.metric)) drawTot(); } }).observe($('mchart'));
@@ -1248,7 +1248,6 @@ function render() {
   { const nb = $('nob'); nb.hidden = !['nocli','cli','totcli'].includes(S.metric); nb.innerHTML = S.metric === 'nocli' ? nobuyHtml(r) : S.metric === 'cli' ? buyHtml(r) : S.metric === 'totcli' ? totHtml(r) : ''; if (['nocli','cli','totcli'].includes(S.metric)) drawTot(); }
   $('heat').innerHTML = heatHtml(r);
   $('rank').innerHTML = rankHtml(r);
-  $('var').innerHTML = varHtml(r);
   { const cs = $('cli'), hide = ['nocli','cli','totcli'].includes(S.metric); cs.hidden = hide; cs.innerHTML = hide ? '' : cliHtml(r); }
 }
 
