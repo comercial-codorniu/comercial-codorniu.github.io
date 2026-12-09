@@ -878,11 +878,12 @@ function kpiHtml(r, only, staticCards) {
   const cs = {out: r.cs, prodFilter: r.prodFilter, fromMaster: r.fromMaster}, hasB = S.B >= 0, ex = hasB ? 2 : 1;
   const card = (key, title, get, k, note) => {
     const stc = staticCards || ['fn','mb','cc'].includes(key);
-    const a = get(0), b = hasB ? get(1) : null, d = key === 'nocli' ? (() => { const x = delta(a, b, 'fn'); return {...x, c: x.c === 'up' ? 'down' : x.c === 'down' ? 'up' : x.c}; })() : delta(a, b, key === 'mg' ? 'mg' : 'fn');
-    const more = r.SD.slice(ex).map((si, j) => `<span class="flat">${esc(sL(si))}: ${fmt(get(ex + j), k)}</span>`).join('');
+    const noCmp = ['fn','mb','cc'].includes(key); if (noCmp && !note) note = 'Temporada ' + sL(S.A);
+    const a = get(0), b = hasB && !noCmp ? get(1) : null, d = key === 'nocli' ? (() => { const x = delta(a, b, 'fn'); return {...x, c: x.c === 'up' ? 'down' : x.c === 'down' ? 'up' : x.c}; })() : delta(a, b, key === 'mg' ? 'mg' : 'fn');
+    const more = noCmp ? '' : r.SD.slice(ex).map((si, j) => `<span class="flat">${esc(sL(si))}: ${fmt(get(ex + j), k)}</span>`).join('');
     let spark = '';
     if (MET[key] && key !== 'totcli') {
-      const sp = [0, 1].map(sd => sd && !hasB ? [] : Array.from({length:12}, (x, i) => D.seasons[r.SD[sd]].months.includes(i + 1) ? monthVal(r, key, sd, i + 1) : NaN));
+      const sp = [0, 1].map(sd => sd && (!hasB || noCmp) ? [] : Array.from({length:12}, (x, i) => D.seasons[r.SD[sd]].months.includes(i + 1) ? monthVal(r, key, sd, i + 1) : NaN));
       const fin = sp.flat().filter(isFinite), lo = Math.min(...fin), hi = Math.max(...fin), rg = (hi - lo) || 1;
       const line = arr => arr.map((v, i) => isFinite(v) ? `${(i / 11 * 100).toFixed(1)},${(30 - (v - lo) / rg * 26).toFixed(1)}` : null).filter(Boolean).join(' ');
       const sel = !stc && S.metric === key, ca = sel ? '#7a0f2e' : '#ffffff', cb = sel ? '#9a8f92' : 'rgba(255,255,255,.38)';
