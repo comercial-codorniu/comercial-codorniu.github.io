@@ -365,6 +365,7 @@ svg text.ql.dn{fill:var(--down)}
 .sfig{height:clamp(320px,42vw,520px)}
 @media(max-width:960px){.grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.abcs{grid-template-columns:minmax(0,1fr)}.mtabs button{flex:1}}
+.pvbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}.pvbar select{padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;font:inherit}.pvbar input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit}.pvsc{max-height:620px}.pvg{cursor:pointer}.pvg:hover td{background:#faf3f5}.pvd0 td{background:#f7eef1}.pvd1 td{background:#fbf7f8}.pvt{display:inline-block;width:12px;color:var(--wine)}.pvl{cursor:pointer}.pvl:hover td{background:#fdf9fa}.pvtot td{border-top:2px solid var(--wine);background:#f3e8eb;font-weight:600;position:sticky;bottom:0}
 </style>
 </head>
 <body>
@@ -676,7 +677,7 @@ const nf1 = new Intl.NumberFormat('es-AR',{minimumFractionDigits:1,maximumFracti
 
 let D = null, cliDim = -1;
 const BDG_ACTIVO = false; // presupuesto apagado hasta que la hoja BDG esté abierta por canal
-const S = {evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto','cc']), mxM:'cc', mxSort:{k:'cc', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'cas', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'cas', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
+const S = {pvView:'pv', pvLv:['gerencia','ag de ventas',''], pvOpen:new Set(), pvSort:{k:'ca', d:-1}, pvQ:'', evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto','cc']), mxM:'cc', mxSort:{k:'cc', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'cas', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'cas', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
 
 const fmt = (v, k) => {
   if (v == null || !isFinite(v)) return '—';
@@ -1192,9 +1193,53 @@ function cliHtml(r) {
   const sub = {all: `Todos los clientes con compras en ${esc(sL(S.A))} o ${esc(sL(S.B))}, ordenados por CAS de ${esc(sL(S.A))}. Respetan todos los filtros de arriba.`, buy: `Clientes que compraron en ${r.subP ? esc(r.perL) + ' ' : ''}${esc(sL(S.A))}, ordenados por CAS. Respetan todos los filtros de arriba.`, new: r.subP ? `No habían comprado en ${esc(r.perL)} ${esc(sL(S.B))}. Ordenados por CAS.` : `No habían comprado en toda la temporada ${esc(sL(S.B))}. Ordenados por CAS.`, lost: `Igual que la tarjeta "Clientes no compradores": compraban en ${esc(sL(S.B))} y no compraron nada desde julio hasta ${esc(MESL[r.nb2.endM - 1] || '')} de ${esc(sL(S.A))}. Ordenados por CAS de toda la temporada ${esc(sL(S.B))}.`, up: `Ordenados por cuántos CAS sumaron contra ${esc(sL(S.B))}, mismos meses.`, down: `Ordenados por cuántos CAS perdieron contra ${esc(sL(S.B))}, mismos meses.`}[S.cliTab];
   return `<div class="hd"><div><h2>Clientes</h2><p class="sub">${sub} Clic en un cliente para abrir su ficha.</p></div><button class="btn" data-tab="cli">Ver análisis de clientes →</button></div>
   <div class="tabs">${Object.keys(T).map(k => `<button class="${S.cliTab === k ? 'on' : ''}" data-cli="${k}">${T[k]} · ${L[k].length}</button>`).join('')}</div>
-  <div class="scroll cliall"><table class="tbl"><thead><tr>${preTh()}<th class="r"><button>CAS ${esc(sL(S.A))}</button></th><th class="r"><button>Acum. ${esc(sL(S.A))}</button></th><th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button>Acum. ${esc(sL(S.B))}</button></th><th class="r"><button>Variación CAS</button></th><th class="r"><button>Fact. ${esc(sL(S.A))}</button></th>${estTh()}</tr></thead><tbody>
-  ${l.map(x => { const d = delta(x.ca, x.cb, 'cas'), diff = x.ca - x.cb, tb = S.cliTab === 'all' ? x.st : S.cliTab; return `<tr data-cl="${x.i}">${preTd(x.i)}<td class="r"><b>${x.ca ? fmt(x.ca, 'int') : '—'}</b></td>${acTd(mA, x.i)}<td class="r">${x.cb ? fmt(x.cb, 'int') : '—'}</td>${acTd(mB, x.i)}<td class="r">${tb === 'new' ? '<span class="d up">nuevo</span>' : tb === 'lost' ? '<span class="d down">−100 %</span>' : !x.ca && !x.cb ? '—' : !x.cb ? '<span class="d up">nuevo</span>' : !x.ca ? '<span class="d down">−100 %</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td><td class="r">${x.fa ? fmt(x.fa, 'money') : '—'}</td>${estTd(x.i)}</tr>`; }).join('')}</tbody></table></div>
-  ${l.length ? '' : '<p class="empty">No hay clientes en este grupo con los filtros actuales.</p>'}<p class="note">${l.length > 15 ? nf0.format(l.length) + ' clientes. Bajá dentro de la tabla para verlos todos. ' : ''}* Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses.</p>`;
+  <div class="seg" style="margin:10px 0 4px"><button class="${S.pvView === 'pv' ? 'on' : ''}" data-pvv="pv">Tabla dinámica</button><button class="${S.pvView === 'list' ? 'on' : ''}" data-pvv="list">Lista</button></div>
+  ${S.pvView === 'pv' ? (S._pv = {l: S.cliTab === 'all' ? (() => { const have = new Set(l.map(x => x.i)), ex = []; for (let i = 0; i < r.nc; i++) if (!have.has(i) && (cA[i] || cB[i])) ex.push({i, ca: cA[i], cb: cB[i], fa: r.CF[i * 2], fb: r.CF[i * 2 + 1], st: '', ret: 1}); return l.concat(ex); })() : l, r, TF: (() => { let t = 0; for (let i = 0; i < r.nc; i++) t += r.CF[i * 2] || 0; return t; })()}, pvShell()) : `<div class="scroll cliall"><table class="tbl"><thead><tr>${preTh()}<th class="r"><button>CAS ${esc(sL(S.A))}</button></th><th class="r"><button>Acum. ${esc(sL(S.A))}</button></th><th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button>Acum. ${esc(sL(S.B))}</button></th><th class="r"><button>Variación CAS</button></th><th class="r"><button>Fact. ${esc(sL(S.A))}</button></th>${estTh()}</tr></thead><tbody>
+  ${l.map(x => { const d = delta(x.ca, x.cb, 'cas'), diff = x.ca - x.cb, tb = S.cliTab === 'all' ? x.st : S.cliTab; return `<tr data-cl="${x.i}">${preTd(x.i)}<td class="r"><b>${x.ca ? fmt(x.ca, 'int') : '—'}</b></td>${acTd(mA, x.i)}<td class="r">${x.cb ? fmt(x.cb, 'int') : '—'}</td>${acTd(mB, x.i)}<td class="r">${tb === 'new' ? '<span class="d up">nuevo</span>' : tb === 'lost' ? '<span class="d down">−100 %</span>' : !x.ca && !x.cb ? '—' : !x.cb ? '<span class="d up">nuevo</span>' : !x.ca ? '<span class="d down">−100 %</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td><td class="r">${x.fa ? fmt(x.fa, 'money') : '—'}</td>${estTd(x.i)}</tr>`; }).join('')}</tbody></table></div>`}
+  ${l.length ? '' : '<p class="empty">No hay clientes en este grupo con los filtros actuales.</p>'}${S.pvView === 'pv' ? '' : `<p class="note">${l.length > 15 ? nf0.format(l.length) + ' clientes. Bajá dentro de la tabla para verlos todos. ' : ''}* Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses.</p>`}`;
+}
+/* ---------- tabla dinámica de clientes ---------- */
+const PV_DIMS = [['gerencia','Gerencia'],['zona','Zona'],['canal','Canal'],['ag de ventas','Agente de ventas'],['estado','Estado']];
+function pvShell() {
+  const sel = n => `<select data-pvl="${n}">${n ? '<option value="">(ninguno)</option>' : ''}${PV_DIMS.filter(([k]) => k === S.pvLv[n] || !S.pvLv.slice(0, n).includes(k)).map(([k, l]) => `<option value="${k}"${S.pvLv[n] === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div class="pvbar"><span class="flat">Abrir por</span>${sel(0)}<span class="flat">›</span>${sel(1)}<span class="flat">›</span>${sel(2)}<span class="flat">› Cliente</span>
+    <input id="pvQ" type="search" placeholder="Buscar cliente…" value="${esc(S.pvQ)}" autocomplete="off"><button class="btn" data-pvall="1">Abrir todo</button><button class="btn" data-pvall="0">Cerrar todo</button><button class="btn" data-pvx="1">Descargar Excel</button></div>
+  <div id="pvBox">${pvBody()}</div>`;
+}
+function pvTree() {
+  const {l, TF} = S._pv, q = nrm(S.pvQ || ''), lv = S.pvLv.filter(Boolean);
+  const leaves = l.filter(x => !q || nrm(clean(D.dims[cliDim].values[x.i])).includes(q) || (code(D.dims[cliDim].values[x.i]) || '').includes(q));
+  const mk = (key, label) => ({key, label, ca: 0, cb: 0, fa: 0, n: 0, kids: new Map(), leaves: []});
+  const root = mk('', 'Total');
+  for (const x of leaves) { let node = root; node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.n++;
+    lv.forEach((k, d) => { const v = cInfo(x.i, k) || '(sin dato)', kk = node.key + '|' + v; if (!node.kids.has(v)) node.kids.set(v, mk(kk, v)); node = node.kids.get(v); node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.n++; });
+    node.leaves.push(x); }
+  return {root, TF, lv};
+}
+const pvVal = (n, k) => k === 'name' ? n.label : k === 'n' ? n.n : k === 'dv' ? (n.cb ? n.ca / n.cb - 1 : n.ca ? 9e9 : -9e9) : n[k];
+function pvBody() {
+  const {root, TF, lv} = pvTree(), sk = S.pvSort, cmp = (a, b) => { const p = pvVal(a, sk.k), r = pvVal(b, sk.k); return (typeof p === 'string' ? p.localeCompare(r) : p - r) * sk.d; };
+  const th = (k, l, c) => `<th class="${c || 'r'}"><button data-pvs="${k}">${l}${sk.k === k ? (sk.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
+  const cells = n => { const d = delta(n.ca, n.cb, 'cas'), diff = n.ca - n.cb; return `<td class="r">${nf0.format(n.n)}</td><td class="r"><b>${n.ca ? fmt(n.ca, 'int') : '—'}</b></td><td class="r">${n.cb ? fmt(n.cb, 'int') : '—'}</td><td class="r">${!n.ca && !n.cb ? '—' : !n.cb ? '<span class="d up">nuevo</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td><td class="r">${n.fa ? fmt(n.fa, 'money') : '—'}</td><td class="r">${TF && n.fa > 1000 ? nf1.format(n.fa / TF * 100) + ' %' : '—'}</td>`; };
+  const out = [];
+  const walk = (node, depth) => {
+    const kids = [...node.kids.values()].sort(cmp);
+    for (const k of kids) { const open = S.pvOpen.has(k.key) || !!S.pvQ; out.push(`<tr class="pvg pvd${depth}" data-pv="${esc(k.key)}"><td style="padding-left:${10 + depth * 20}px"><span class="pvt">${open ? '▾' : '▸'}</span> <b>${esc(k.label)}</b></td>${cells(k)}</tr>`); if (open) walk(k, depth + 1); }
+    if (!node.kids.size) { const lf = node.leaves.map(x => ({...x, label: clean(D.dims[cliDim].values[x.i]), n: 1})).sort(cmp); for (const x of lf) out.push(`<tr class="pvl" data-cl="${x.i}"><td style="padding-left:${10 + depth * 20 + 14}px"><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(x.label.replace(/^\s*\d+\s*/, ''))}</td>${cells(x).replace(/^<td class="r">1<\/td>/, '<td class="r"></td>')}</tr>`); }
+  };
+  walk(root, 0);
+  return `<div class="scroll pvsc"><table class="tbl pvt-tbl"><thead><tr>${th('name', lv.length ? PV_DIMS.filter(([k]) => lv.includes(k)).sort((a, b) => lv.indexOf(a[0]) - lv.indexOf(b[0])).map(x => x[1]).join(' › ') + ' › Cliente' : 'Cliente', 'l')}${th('n', 'Clientes')}${th('ca', 'CAS ' + esc(sL(S.A)))}${th('cb', 'CAS ' + esc(sL(S.B)))}${th('dv', 'Variación CAS')}${th('fa', 'Fact. ' + esc(sL(S.A)))}<th class="r"><button>% fact.</button></th></tr></thead>
+  <tbody>${out.join('') || '<tr><td colspan="7" class="empty">No hay clientes con esa búsqueda.</td></tr>'}</tbody><tfoot><tr class="pvtot"><td><b>Total</b></td>${cells(root)}</tr></tfoot></table></div>
+  <p class="note">Tocá una fila para abrirla o cerrarla; tocá un cliente para ver su ficha. Tocá un título para ordenar. Respeta la pestaña elegida arriba (${esc({all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab])}) y todos los filtros.</p>`;
+}
+function pvExport() {
+  const {root, TF, lv} = pvTree(), yA = sL(S.A), yB = sL(S.B), B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4});
+  const hd = [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Código'), B('Cliente'), B('CAS ' + yA), B('CAS ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.')];
+  const rows = [[{v: 'Clientes · ' + {all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab], s: 5}], [], hd];
+  const walk = (node, path) => { if (!node.kids.size) node.leaves.forEach(x => rows.push([...path, code(D.dims[cliDim].values[x.i]) || '', clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''), N(x.ca), N(x.cb), x.cb ? P(x.ca / x.cb - 1) : x.ca ? 'nuevo' : '', M(x.fa || 0), TF ? P((x.fa || 0) / TF) : ''])); else [...node.kids.values()].sort((a, b) => b.ca - a.ca).forEach(k => walk(k, [...path, k.label])); };
+  walk(root, []);
+  const blob = xlsxBlob([{name: 'Clientes', rows, widths: [...lv.map(() => 22), 10, 40, 12, 12, 12, 16, 10]}]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Clientes - tabla dinámica.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 function issuesHtml() {
@@ -1540,7 +1585,8 @@ function listHtml(q) {
   let rows = q.list.slice();
   if (qq) rows = rows.filter(x => nrm(D.dims[cliDim].values[x.ci]).includes(qq));
   const key = {name: x => clean(D.dims[cliDim].values[x.ci]), fn: x => x.fnA, dfn: x => x.fnB ? x.fnA / x.fnB - 1 : (x.fnA ? 9e9 : -9e9), cas: x => x.casA, dcas: x => x.casB ? x.casA / x.casB - 1 : (x.casA ? 9e9 : -9e9), mg: x => x.fnA > 1000 ? x.ccA / x.fnA : -9e9, mes: x => popcount(q.BM[0][x.ci]), abc: x => x.rank || 9e9}[S.lsort.k];
-  rows.sort((a, b) => { const p = key(a), r = key(b); return (typeof p === 'string' ? p.localeCompare(r) : p - r) * S.lsort.d; });
+  if (S.lsort.k === 'abc') { const G = x => ({A: 1, B: 2, C: 3}[x.abc] || 0), up = S.lsort.d > 0; rows.sort((a, b) => { const ga = G(a), gb = G(b); if (!ga !== !gb) return ga ? -1 : 1; if (ga !== gb) return (ga - gb) * (up ? 1 : -1); return (b.casA - a.casA); }); }
+  else rows.sort((a, b) => { const p = key(a), r = key(b); return (typeof p === 'string' ? p.localeCompare(r) : p - r) * S.lsort.d; });
   const show = rows.slice(0, S.lN);
   const spark = ci => { const a = Array.from({length:12}, (x, i) => q.MC[(ci * 2) * 13 + i + 1]), mx = Math.max(...a, 1); const ms = D.seasons[S.A].months; return `<svg class="mini" viewBox="0 0 60 18" preserveAspectRatio="none">${a.map((v, i) => ms.includes(i + 1) ? `<rect x="${i * 5}" y="${18 - Math.max(0, v) / mx * 18}" width="4" height="${Math.max(0, v) / mx * 18 || .5}" fill="var(--wine)"/>` : '').join('')}</svg>`; };
   const th = (k, l, cls) => `<th class="${cls || ''}"><button data-ls="${k}">${l}${S.lsort.k === k ? (S.lsort.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
@@ -1587,7 +1633,7 @@ $('app').addEventListener('keydown', e => {
   if (e.key === 'Escape') box.hidden = true;
 });
 document.addEventListener('click', e => { const box = $('sugg'); if (box && !box.hidden && !e.target.closest('.ac')) box.hidden = true; });
-$('app').addEventListener('input', e => { if (e.target.id === 'cliSearch') { suggest(e.target.value); return; } if (e.target.id === 'lq') { S.cliQ = e.target.value; S.lN = 30; clearTimeout(lqT); lqT = setTimeout(() => { $('lst').innerHTML = listHtml(S._q); const el = $('lq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); } });
+let pvT; $('app').addEventListener('input', e => { if (e.target.id === 'pvQ') { S.pvQ = e.target.value; clearTimeout(pvT); pvT = setTimeout(() => { $('pvBox').innerHTML = pvBody(); }, 200); return; } if (e.target.id === 'cliSearch') { suggest(e.target.value); return; } if (e.target.id === 'lq') { S.cliQ = e.target.value; S.lN = 30; clearTimeout(lqT); lqT = setTimeout(() => { $('lst').innerHTML = listHtml(S._q); const el = $('lq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); } });
 // ===== Hoja Familias (familias de producto) =====
 const FAM_EST = {up:['Creciendo','#178a50'], down:['En baja','#d32f2f'], flat:['Estable','#8a6d1f'], new:['Nueva','#2f6f9f'], lost:['Sin ventas este año','#7d6f73']};
 function computeFam(fdIn) {
@@ -1925,6 +1971,11 @@ $('app').addEventListener('click', e => {
   const hc = t.closest('td[data-hv]'); if (hc) { const mo = +hc.dataset.mo, hv = +hc.dataset.hv; pushHist(); let set = S.f.get(S.heat); if (!set) { set = new Set(); S.f.set(S.heat, set); } set.clear(); set.add(hv); if (mo) { S.months.clear(); S.months.add(mo); } hideTip(); render(); return; }
   const rr = t.closest('[data-rk]'); if (rr) { toggleFilter(S.rank, +rr.dataset.rk); return; }
   const mx = t.closest('[data-mix]'); if (mx) { const v = +mx.dataset.mix; if (v >= 0) { hideTip(); toggleFilter(S.mix, v); } return; }
+  const pvv = t.closest('[data-pvv]'); if (pvv) { S.pvView = pvv.dataset.pvv; render(); return; }
+  if (t.closest('[data-pvx]')) { pvExport(); return; }
+  const pva = t.closest('[data-pvall]'); if (pva) { if (pva.dataset.pvall === '1') { const add = n => n.kids.forEach(k => { S.pvOpen.add(k.key); add(k); }); add(pvTree().root); } else S.pvOpen.clear(); $('pvBox').innerHTML = pvBody(); return; }
+  const pvs = t.closest('[data-pvs]'); if (pvs) { const k = pvs.dataset.pvs; S.pvSort = S.pvSort.k === k ? {k, d: -S.pvSort.d} : {k, d: k === 'name' ? 1 : -1}; $('pvBox').innerHTML = pvBody(); return; }
+  const pvg = t.closest('[data-pv]'); if (pvg) { const k = pvg.dataset.pv; S.pvOpen.has(k) ? S.pvOpen.delete(k) : S.pvOpen.add(k); $('pvBox').innerHTML = pvBody(); return; }
   const ct = t.closest('[data-cli]'); if (ct) { S.cliTab = ct.dataset.cli; render(); return; }
   const cl = t.closest('[data-cl]'); if (cl) { openFicha(+cl.dataset.cl); return; }
   const op = t.closest('[data-open]'); if (op) { openFicha(+op.dataset.open); return; }
@@ -1938,7 +1989,7 @@ $('app').addEventListener('click', e => {
   const tb = t.closest('[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
   const dot = t.closest('circle[data-ci]'); if (dot) { openFicha(+dot.dataset.ci); return; }
 });
-$('app').addEventListener('change', e => {  if (e.target.id === 'mixSel') { S.mix = +e.target.value; render(); } if (e.target.id === 'heatMet') { S.heatMetric = e.target.value; render(); } if (e.target.id === 'heatSel') { S.heat = +e.target.value; S.heatAll = false; render(); } });
+$('app').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pvl != null) { const n = +e.target.dataset.pvl, v = e.target.value; S.pvLv[n] = v; if (!v) for (let j = n + 1; j < 3; j++) S.pvLv[j] = ''; S.pvLv = S.pvLv.map((x, j) => x && S.pvLv.indexOf(x) < j ? '' : x); S.pvOpen.clear(); render(); return; } if (e.target.id === 'mixSel') { S.mix = +e.target.value; render(); } if (e.target.id === 'heatMet') { S.heatMetric = e.target.value; render(); } if (e.target.id === 'heatSel') { S.heat = +e.target.value; S.heatAll = false; render(); } });
 $('app').addEventListener('pointermove', e => {
   const dot = e.target.closest('circle[data-ci]');
   if (dot && S._sc) { const p = S._sc.get(+dot.dataset.ci); if (p) showTip(e, `<b>${esc(clean(D.dims[cliDim].values[p.ci]))}</b><div class="r"><span>${esc(sL(S.A))}</span><span>${fmt(p.fnA, 'money')}</span></div><div class="r"><span>${esc(sL(S.B))}</span><span>${fmt(p.fnB, 'money')}</span></div><div class="r"><span>Variación</span><span>${delta(p.fnA, p.fnB, 'fn').t}</span></div><div class="r"><span>Clase</span><span>${p.abc}</span></div><div style="opacity:.7;margin-top:4px">Clic para ver su ficha</div>`); return; }
