@@ -1366,7 +1366,7 @@ function fichaHtml(q) {
   const months = D.seasons[S.A].months.length;
   const mrow = (sd, lbl) => `<div class="mrow"><span class="lbl">${esc(lbl)}</span>${MES.map((l, i) => `<span class="md ${bm[sd] & (1 << (i + 1)) ? 'on' + (sd ? ' b' : '') : ''}" title="${MESL[i]}">${l}</span>`).join('')}</div>`;
   const opts = q.list.slice().sort((p, q2) => q2.fnA - p.fnA).map(x => { const raw = D.dims[cliDim].values[x.ci], cd = code(raw); return `<option value="${esc(cd ? cd + ' · ' + clean(raw) : clean(raw))}">`; }).join('');
-  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, MON, famRows, skRows, hasB, fam, sku}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
+  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, MON, famRows, skRows, hasB, fam, sku, cur, lost, nw}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
   const more = (k, len) => len <= 10 ? '' : `<button class="link" data-fx="${k}" style="margin-top:8px">${S.fxAll[k] ? 'Ver menos' : 'Ver los ' + nf0.format(len) + ' (' + nf0.format(len - 10) + ' más)'}</button>`;
   return `<div class="hd"><div><h2>Ficha del cliente</h2><p class="sub">Escribí el nombre o el código del cliente para buscar. También podés hacer clic en cualquier cliente del tablero.</p></div><div class="ac"><input type="search" id="cliSearch" class="srch" placeholder="Buscar por código o nombre…" autocomplete="off" aria-label="Buscar cliente"><div class="sugg" id="sugg" hidden></div></div></div>
   <div class="fhead"><div>${(() => { const st = info['estado'] ? nrm(info['estado']) : ''; const E = {'activo':['Cliente regular','#2f6f9f'], 'nuevo':['Cliente nuevo','#178a50'], 'dejo de comprar':['Dejó de comprar','#d32f2f'], 'inactivo':['Cliente inactivo','#7d6f73']}[st]; return E ? `<span class="stb" style="background:${E[1]}">${E[0]}</span>` : info['estado'] ? `<span class="stb" style="background:#7d6f73">${esc(clean(info['estado']))}</span>` : ''; })()}<h3>${code(D.dims[cliDim].values[ci]) ? `<span class="cdh">${esc(code(D.dims[cliDim].values[ci]))}</span>` : ''}${esc(name)}</h3><div class="tags">${tagDims.map(([k]) => info[k] ? `<span class="tag">${esc(LABEL[k] || D.dims[dimOf(k)].name)}: <b>${esc(clean(info[k]))}</b></span>` : '').join('')}${me && me.abc !== '–' ? `<span class="tag abc" style="background:${ABC_COL[me.abc]}">Cliente ${me.abc}${me.rank ? ' · puesto ' + me.rank : ''}</span>` : ''}</div></div>
@@ -1402,7 +1402,7 @@ function xlsxBlob(sheets) {
   const x = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - 1 - m) / 26; } return s; };
   // estilos: 0 normal, 1 negrita, 2 número 0, 3 número 0,0 %, 4 $ #.##0, 5 título
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="&quot;$&quot; #,##0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF7A0F2E"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3E8EB"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/><xf xfId="0" numFmtId="164" applyNumberFormat="1"/><xf xfId="0" numFmtId="165" applyNumberFormat="1"/><xf xfId="0" fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="&quot;$&quot; #,##0"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF7A0F2E"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF7D6F73"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3E8EB"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/><xf xfId="0" numFmtId="164" applyNumberFormat="1"/><xf xfId="0" numFmtId="165" applyNumberFormat="1"/><xf xfId="0" fontId="2" applyFont="1"/><xf xfId="0" fontId="3" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = [['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
@@ -1416,32 +1416,52 @@ function xlsxBlob(sheets) {
   return zipStore(files);
 }
 function fichaExport() {
-  const F = S._fxd; if (!F) return; const {ci, name, info, tagDims, me, tot, TF, TC, TK, MON, famRows, skRows, hasB, fam, sku} = F;
-  const yA = sL(S.A), yB = hasB ? sL(S.B) : '', cd = code(D.dims[cliDim].values[ci]) || '', B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4});
+  const F = S._fxd; if (!F) return; const {ci, name, tot, MON, famRows, hasB, fam, sku, cur, lost, nw} = F;
+  const sec = [...document.querySelectorAll('section.card')].find(e => /Ficha del cliente/.test((e.querySelector('h2') || {}).textContent || '')); if (!sec) return;
+  const tx = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+  const yA = sL(S.A), yB = hasB ? sL(S.B) : '', cd = code(D.dims[cliDim].values[ci]) || '';
+  const B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4}), H = v => ({v, s: 5}), I = v => ({v, s: 6});
+  const varC = (a, b) => b > 0 ? (a > 0 ? P(a / b - 1) : P(-1)) : a > 0 ? 'nuevo' : '';
   const am = [...activeMonths()].sort((a, b) => a - b), per = am.length ? MESL[am[0] - 1] + (am.length > 1 ? ' a ' + MESL[am[am.length - 1] - 1] : '') : '';
   const flt = [...S.f].filter(([k, v]) => v && v.size && k !== cliDim).map(([k, v]) => dimName(k) + ': ' + [...v].map(i => clean(D.dims[k].values[i])).join(', ')).join(' · ');
-  const casA = val(tot, 'cas', 0), casB = hasB ? val(tot, 'cas', 7) : NaN, fnA = val(tot, 'fn', 0), mg = val(tot, 'mg', 0), ppc = val(tot, 'ppc', 0);
-  const r1 = [[{v: 'Ficha del cliente', s: 5}], [B('Cliente'), (cd ? cd + ' · ' : '') + name]];
-  tagDims.forEach(([k]) => info[k] && r1.push([B(LABEL[k] || D.dims[dimOf(k)].name), clean(info[k])]));
-  if (info['estado']) r1.push([B('Estado'), clean(info['estado'])]);
-  if (me && me.abc && me.abc !== '–') r1.push([B('Clasificación'), 'Cliente ' + me.abc + (me.rank ? ' · puesto ' + me.rank : '')]);
-  r1.push([B('Temporada'), yA + (hasB ? ' (comparada con ' + yB + ')' : '')], [B('Meses'), per]);
-  if (flt) r1.push([B('Filtros'), flt]);
-  r1.push([], [B('Indicador'), B(yA), B('Comparación'), B('Referencia')]);
-  r1.push(['CAS', N(casA), hasB && casB ? P(casA / casB - 1) : (hasB ? 'nuevo' : ''), hasB ? {v: 'CAS ' + yB + ': ' + nf0.format(casB)} : '']);
-  r1.push(['Facturación neta', M(fnA), TF ? P(fnA / TF) : '', 'Peso sobre la facturación total (' + fmt(TF, 'money') + ')']);
-  r1.push(['Margen comercial', P(mg), isFinite(mg) && TF ? ((mg - TC / TF) >= 0 ? '+' : '−') + nf1.format(Math.abs(mg - TC / TF) * 100) + ' pp' : '', 'Diferencia en puntos vs promedio total ' + (TF ? nf1.format(TC / TF * 100) + ' %' : '')]);
-  r1.push(['Precio neto por CAS', M(ppc), TK && TF && isFinite(ppc) ? P(ppc / (TF / TK) - 1) : '', 'vs precio promedio compañía ' + (TK ? fmt(TF / TK, 'money') : '')]);
-  const r2 = [[B('Mes'), B('CAS ' + yA), ...(hasB ? [B('CAS ' + yB), B('Variación')] : [])]];
-  MES.forEach((l, i) => { const a = MON[0][i + 1], b = MON[1][i + 1]; r2.push([MESL[i], a ? N(a) : '', ...(hasB ? [b ? N(b) : '', a && b ? P(a / b - 1) : ''] : [])]); });
-  const ta = am.reduce((t, m) => t + MON[0][m], 0), tb = am.reduce((t, m) => t + MON[1][m], 0);
-  r2.push([B('Total ' + per), N(ta), ...(hasB ? [N(tb), tb ? P(ta / tb - 1) : ''] : [])]);
-  const r3 = [[B('Familia'), B('CAS ' + yA), ...(hasB ? [B('CAS ' + yB), B('Variación')] : [])]];
-  famRows.forEach(f => r3.push([clean(D.dims[fam].values[f.v]), N(f.a), ...(hasB ? [N(f.b), f.b ? P(f.a / f.b - 1) : (f.a ? 'nuevo' : '')] : [])]));
-  const r4 = [[B('SKU'), B('Situación'), B('CAS ' + yA), ...(hasB ? [B('CAS ' + yB), B('Variación')] : []), B('Facturación ' + yA)]];
-  const sit = x => x.a > 0 && !(x.b > 0) && hasB ? 'Empezó a comprar' : x.a > 0 ? 'Compra' : 'Dejó de comprar';
-  skRows.filter(x => x.a > 0 || x.b > 0).sort((p, q) => (q.a - p.a) || (q.b - p.b)).forEach(x => r4.push([clean(D.dims[sku].values[x.v]), sit(x), N(x.a), ...(hasB ? [N(x.b), x.b > 0 && x.a > 0 ? P(x.a / x.b - 1) : ''] : []), M(x.ca)]));
-  const blob = xlsxBlob([{name: 'Resumen', rows: r1, widths: [24, 22, 16, 48]}, {name: 'Evolución mensual', rows: r2, widths: [14, 14, 14, 12]}, {name: 'Por familia', rows: r3, widths: [26, 14, 14, 12]}, {name: 'SKU', rows: r4, widths: [46, 18, 12, 12, 12, 18]}]);
+  const rows = [], add = (...r) => rows.push(r);
+  add(H('Ficha del cliente'));
+  add(I(yA + ' · ' + per + (flt ? ' · Filtros: ' + flt : '')));
+  add();
+  const st = tx(sec.querySelector('.fhead .stb')); if (st) add(B(st));
+  add(H((cd ? cd + ' ' : '') + name));
+  [...sec.querySelectorAll('.fhead .tag')].forEach(t => add(tx(t)));
+  add(tx(sec.querySelector('.fhead .note')));
+  add();
+  // tarjetas, con los mismos textos que en pantalla
+  const vals = {cas: N(val(tot, 'cas', 0)), fn: M(val(tot, 'fn', 0)), mg: P(val(tot, 'mg', 0)), ppc: M(val(tot, 'ppc', 0))};
+  const keys = ['cas', 'fn', 'mg', 'ppc'];
+  add(B('Indicador'), B(yA), B('Comparación'));
+  [...sec.querySelectorAll('.fks .fk')].forEach((k, n) => { const c = [...k.querySelectorAll('.c')].map(tx).filter(Boolean); add(tx(k.querySelector('.t')), vals[keys[n]] || tx(k.querySelector('.v')), c[0] || '', c[1] || ''); });
+  add();
+  // evolución mensual
+  add(H('Evolución mensual')); add(I('CAS · ' + yA + (hasB ? ' y ' + yB : '')));
+  add(B('Mes'), B('CAS ' + yA), ...(hasB ? [B('CAS ' + yB), B('Variación')] : []));
+  MES.forEach((l, i) => { const a = MON[0][i + 1], b = MON[1][i + 1]; add(MESL[i], a ? N(a) : '', ...(hasB ? [b ? N(b) : '', a && b ? P(a / b - 1) : ''] : [])); });
+  add();
+  // familias
+  add(H('Qué compra, por familia')); add(I('CAS' + (hasB ? ' · comparado con ' + yB : '')));
+  add(B('Familia'), B('CAS ' + yA), ...(hasB ? [B('Variación'), B('CAS ' + yB)] : []));
+  famRows.forEach(f => add(clean(D.dims[fam].values[f.v]), N(f.a), ...(hasB ? [varC(f.a, f.b), N(f.b)] : [])));
+  add();
+  // SKU: las mismas tres listas que en pantalla, completas
+  add(H('SKU que compra')); add(I(cur.length + ' SKU'));
+  add(B('SKU'), B('CAS ' + yA), ...(hasB ? [B('Variación'), B('CAS ' + yB)] : []));
+  cur.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.a), ...(hasB ? [varC(x.a, x.b), x.b > 0 ? N(x.b) : ''] : [])));
+  if (hasB) {
+    add(); add(H('Dejó de comprar')); add(I('Compraba en ' + yB + ' y no en ' + yA + ' · ' + lost.length + ' SKU'));
+    add(B('SKU'), B('CAS ' + yB));
+    if (lost.length) lost.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.b))); else add('No dejó de comprar ningún SKU');
+    add(); add(H('Empezó a comprar')); add(I('No compraba en ' + yB + ' · ' + nw.length + ' SKU'));
+    add(B('SKU'), B('CAS ' + yA));
+    if (nw.length) nw.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.a))); else add('No sumó SKU nuevos');
+  }
+  const blob = xlsxBlob([{name: 'Ficha del cliente', rows, widths: [46, 16, 40, 30]}]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Ficha ${(cd ? cd + ' ' : '') + name}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 const popcount = v => { let k = 0; while (v) { k += v & 1; v >>= 1; } return k; };
