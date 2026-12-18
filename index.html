@@ -326,7 +326,7 @@ body.tab-fam{--hb1:#1d2a12;--hb2:#2a3b1a;--hb3:#344a20;--hbar:#16200d;--hk:#2a3b
 .cdh{color:var(--mute);font-weight:700;margin-right:12px;font-variant-numeric:tabular-nums}
 
 .cd{color:var(--mute);font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}
-.fks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.fks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}@media(max-width:900px){.fks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fk{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .fk .t{font-size:13px;color:var(--mute)}
 .fk .v{font-size:22px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
@@ -1404,10 +1404,19 @@ function fichaHtml(q) {
   }
   for (let sd = 0; sd < 2; sd++) for (let m = 1; m <= 12; m++) if (MCF[sd][m] > 0) bm[sd] |= 1 << m;
   const name = clean(D.dims[cliDim].values[ci]), me = q.list.find(x => x.ci === ci);
-  const TF = q.list.reduce((t, x) => t + (x.fnA || 0), 0), TC = q.list.reduce((t, x) => t + (x.ccA || 0), 0), TK = q.list.reduce((t, x) => t + (x.casA || 0), 0);
-  const kp = ['cas','fn','mg','ppc'].map(k => { const M = MET[k], a = val(tot, k, 0), b = hasB && k === 'cas' ? val(tot, k, 7) : null, d = delta(a, b, k);
-    const share = k === 'fn' ? `<span class="c"><b>${TF ? nf1.format(a / TF * 100) : '—'} %</b>&nbsp;<span class="flat">de la facturación total</span></span><span class="c"><span class="flat">Total ${esc(sL(S.A))}: ${fmt(TF, 'money')}</span></span>` : k === 'mg' ? (() => { const avg = TF ? TC / TF : NaN, dd = isFinite(a) && isFinite(avg) ? (a - avg) * 100 : NaN; return `<span class="c"><span class="d ${dd > 0 ? 'up' : dd < 0 ? 'down' : 'flat'}">${isFinite(dd) ? (dd > 0 ? '+' : dd < 0 ? '−' : '') + nf1.format(Math.abs(dd)) + ' pp' : '—'}</span> <span class="flat">vs promedio total ${isFinite(avg) ? fmt(avg, 'pct') : '—'}</span></span>`; })() : k === 'ppc' ? (() => { const avg = TK ? TF / TK : NaN, dd = isFinite(a) && isFinite(avg) && avg ? (a / avg - 1) * 100 : NaN; return `<span class="c"><span class="d ${dd > 0 ? 'up' : dd < 0 ? 'down' : 'flat'}">${isFinite(dd) ? (dd > 0 ? '+' : dd < 0 ? '−' : '') + nf1.format(Math.abs(dd)) + ' %' : '—'}</span> <span class="flat">vs promedio compañía ${isFinite(avg) ? fmt(avg, 'money') : '—'}</span></span>`; })() : '';
-    return `<div class="fk"><span class="t">${esc(M.l)}</span><span class="v num">${fmt(a, M.k)}</span>${b != null ? `<span class="c"><span class="d ${d.c}">${d.t}</span> <span class="flat">vs ${fmt(b, M.k)}</span></span>` : share}</div>`; }).join('');
+  const CT = new Float64Array(7); cmp: for (let i = 0; i < n; i++) { if (c.s[i] !== S.A || !am.has(c.m[i])) continue; for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue cmp; for (let k = 0; k < 7; k++) CT[k] += X[k][i]; }
+  const TF = CT[MI.fn], TC = CT[MI.cc], TK = CT[MI.cas], TV = CT[MI.vb], TD = CT[MI.desc];
+  const sg = (v, suf) => isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + nf1.format(Math.abs(v)) + suf : '—', cls = (v, inv) => !isFinite(v) || !v ? 'flat' : (v > 0) !== !!inv ? 'up' : 'down';
+  const cmpLine = (v, suf, txt, inv) => `<span class="c"><span class="d ${cls(v, inv)}">${sg(v, suf)}</span> <span class="flat">${txt}</span></span>`, note = t => `<span class="c"><span class="flat">${t}</span></span>`;
+  const kA = k => val(tot, k, 0), casA0 = kA('cas'), casB0 = hasB ? val(tot, 'cas', 7) : NaN, fnA0 = kA('fn'), mg0 = kA('mg'), ppc0 = kA('ppc'), dsc0 = kA('dsc');
+  const avgMg = TF ? TC / TF : NaN, avgP = TK ? TF / TK : NaN, avgD = TV ? TD / TV : NaN;
+  const cards = [
+    ['CAS', fmt(casA0, 'int'), `<span class="c"><b>${TK ? nf1.format(casA0 / TK * 100) : '—'} %</b>&nbsp;<span class="flat">del CAS de la compañía</span></span>` + note(`Compañía: ${fmt(TK, 'int')} CAS${hasB && casB0 ? ' · vs ' + esc(sL(S.B)) + ': ' + sg((casA0 / casB0 - 1) * 100, ' %') : ''}`)],
+    ['Facturación neta', fmt(fnA0, 'money'), `<span class="c"><b>${TF ? nf1.format(fnA0 / TF * 100) : '—'} %</b>&nbsp;<span class="flat">de la facturación de la compañía</span></span>` + note(`Compañía: ${fmt(TF, 'money')}`)],
+    ['Precio neto por CAS', fmt(ppc0, 'unit'), cmpLine(isFinite(ppc0) && avgP ? (ppc0 / avgP - 1) * 100 : NaN, ' %', 'vs compañía') + note(`Compañía: ${isFinite(avgP) ? fmt(avgP, 'unit') : '—'}`)],
+    ['Margen comercial', fmt(mg0, 'pct'), cmpLine(isFinite(mg0) && isFinite(avgMg) ? (mg0 - avgMg) * 100 : NaN, ' pp', 'vs compañía') + note(`Compañía: ${isFinite(avgMg) ? fmt(avgMg, 'pct') : '—'}`)],
+    ['DTO promedio', fmt(dsc0, 'pct'), cmpLine(isFinite(dsc0) && isFinite(avgD) ? (dsc0 - avgD) * 100 : NaN, ' pp', 'vs compañía', true) + note(`Compañía: ${isFinite(avgD) ? fmt(avgD, 'pct') : '—'}`)]];
+  const kp = cards.map(([l, v, c2]) => `<div class="fk"><span class="t">${esc(l)}</span><span class="v num">${v}</span>${c2}</div>`).join('');
   const famRows = [...FM].map(([v, a]) => ({v, a: a[0], b: a[1]})).filter(x => x.a || x.b).sort((p, q2) => q2.a - p.a);
   const fmax = Math.max(...famRows.map(x => Math.max(x.a, x.b)), 1);
   const skRows = [...SK].map(([v, a]) => ({v, a: a[0], b: a[1], ca: a[2], cb: a[3]}));
@@ -1416,7 +1425,7 @@ function fichaHtml(q) {
   const months = D.seasons[S.A].months.length;
   const mrow = (sd, lbl) => `<div class="mrow"><span class="lbl">${esc(lbl)}</span>${MES.map((l, i) => `<span class="md ${bm[sd] & (1 << (i + 1)) ? 'on' + (sd ? ' b' : '') : ''}" title="${MESL[i]}">${l}</span>`).join('')}</div>`;
   const opts = q.list.slice().sort((p, q2) => q2.fnA - p.fnA).map(x => { const raw = D.dims[cliDim].values[x.ci], cd = code(raw); return `<option value="${esc(cd ? cd + ' · ' + clean(raw) : clean(raw))}">`; }).join('');
-  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, MON, famRows, skRows, hasB, fam, sku, cur, lost, nw}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
+  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, TV, TD, MON, famRows, skRows, hasB, fam, sku, cur, lost, nw}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
   const more = (k, len) => len <= 10 ? '' : `<button class="link" data-fx="${k}" style="margin-top:8px">${S.fxAll[k] ? 'Ver menos' : 'Ver los ' + nf0.format(len) + ' (' + nf0.format(len - 10) + ' más)'}</button>`;
   return `<div class="hd"><div><h2>Ficha del cliente</h2><p class="sub">Escribí el nombre o el código del cliente para buscar. También podés hacer clic en cualquier cliente del tablero.</p></div><div class="ac"><input type="search" id="cliSearch" class="srch" placeholder="Buscar por código o nombre…" autocomplete="off" aria-label="Buscar cliente"><div class="sugg" id="sugg" hidden></div></div></div>
   <div class="fhead"><div>${(() => { const st = info['estado'] ? nrm(info['estado']) : ''; const E = {'activo':['Cliente regular','#2f6f9f'], 'nuevo':['Cliente nuevo','#178a50'], 'dejo de comprar':['Dejó de comprar','#d32f2f'], 'inactivo':['Cliente inactivo','#7d6f73']}[st]; return E ? `<span class="stb" style="background:${E[1]}">${E[0]}</span>` : info['estado'] ? `<span class="stb" style="background:#7d6f73">${esc(clean(info['estado']))}</span>` : ''; })()}<h3>${code(D.dims[cliDim].values[ci]) ? `<span class="cdh">${esc(code(D.dims[cliDim].values[ci]))}</span>` : ''}${esc(name)}</h3><div class="tags">${tagDims.map(([k]) => info[k] ? `<span class="tag">${esc(LABEL[k] || D.dims[dimOf(k)].name)}: <b>${esc(clean(info[k]))}</b></span>` : '').join('')}${me && me.abc !== '–' ? `<span class="tag abc" style="background:${ABC_COL[me.abc]}">Cliente ${me.abc}${me.rank ? ' · puesto ' + me.rank : ''}</span>` : ''}</div></div>
@@ -1465,54 +1474,162 @@ function xlsxBlob(sheets) {
   });
   return zipStore(files);
 }
+/* ---------- Excel con diseño (estilos, celdas combinadas, sin cuadrícula) ---------- */
+function xlsxRich(sh) {
+  const x = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - 1 - m) / 26; } return s; };
+  const fonts = ['<font><sz val="10"/><color rgb="FF2B2326"/><name val="Calibri"/></font>'], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'], borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], numFmts = [], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], keyOf = new Map([['{}', 0]]);
+  const idx = (arr, s) => { let i = arr.indexOf(s); if (i < 0) { arr.push(s); i = arr.length - 1; } return i; };
+  const side = (n, b) => b ? `<${n} style="${b[0]}"><color rgb="FF${b[1]}"/></${n}>` : `<${n}/>`;
+  const sid = st => {
+    if (!st) return 0; const k = JSON.stringify(st); if (keyOf.has(k)) return keyOf.get(k);
+    const f = st.font || {}, fi = idx(fonts, `<font>${f.b ? '<b/>' : ''}${f.i ? '<i/>' : ''}<sz val="${f.sz || 10}"/><color rgb="FF${f.c || '2B2326'}"/><name val="Calibri"/></font>`);
+    const fl = st.fill ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${st.fill}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
+    const b = st.border || {}, bi = st.border ? idx(borders, `<border>${side('left', b.l)}${side('right', b.r)}${side('top', b.t)}${side('bottom', b.b)}<diagonal/></border>`) : 0;
+    let nf = 0; if (st.num) { const builtin = {'0': 1, '#,##0': 3, '0%': 9, '0.00': 2}[st.num]; if (builtin) nf = builtin; else { let j = numFmts.findIndex(z => z[1] === st.num); if (j < 0) { numFmts.push([164 + numFmts.length, st.num]); j = numFmts.length - 1; } nf = numFmts[j][0]; } }
+    const a = st.al || {}, al = (a.h || a.v || a.wrap || a.indent) ? `<alignment${a.h ? ` horizontal="${a.h}"` : ''} vertical="${a.v || 'center'}"${a.wrap ? ' wrapText="1"' : ''}${a.indent ? ` indent="${a.indent}"` : ''}/>` : '<alignment vertical="center"/>';
+    xfs.push(`<xf numFmtId="${nf}" fontId="${fi}" fillId="${fl}" borderId="${bi}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al}</xf>`);
+    keyOf.set(k, xfs.length - 1); return xfs.length - 1;
+  };
+  const rows = new Map(); for (const c of sh.cells) { if (!rows.has(c.r)) rows.set(c.r, []); rows.get(c.r).push(c); }
+  const maxR = Math.max(0, ...rows.keys(), ...Object.keys(sh.heights || {}).map(Number));
+  let sd = ''; for (let r = 1; r <= maxR; r++) { const cs = (rows.get(r) || []).sort((a, b) => a.c - b.c), ht = (sh.heights || {})[r]; if (!cs.length && !ht) continue;
+    sd += `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>` + cs.map(c => { const ref = col(c.c) + r, s = sid(c.st), st = s ? ` s="${s}"` : ''; if (c.v && typeof c.v === 'object') { const cv = c.v.v; return `<c r="${ref}"${st}${typeof cv === 'string' ? ' t="str"' : ''}><f>${x(c.v.f)}</f>${cv == null || cv === '' ? (typeof cv === 'string' ? '<v></v>' : '') : `<v>${typeof cv === 'number' ? (isFinite(cv) ? cv : 0) : x(cv)}</v>`}</c>`; }
+      return c.v == null || c.v === '' ? `<c r="${ref}"${st}/>` : typeof c.v === 'number' ? (isFinite(c.v) ? `<c r="${ref}"${st}><v>${c.v}</v></c>` : `<c r="${ref}"${st}/>`) : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(c.v)}</t></is></c>`; }).join('') + '</row>'; }
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${numFmts.length ? `<numFmts count="${numFmts.length}">${numFmts.map(([i, f]) => `<numFmt numFmtId="${i}" formatCode="${x(f)}"/>`).join('')}</numFmts>` : ''}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const ws = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${sd}</sheetData>${sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const files = [['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sh.name.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', ws]];
+  return zipStore(files);
+}
 function fichaExport() {
   const F = S._fxd; if (!F) return; const {ci, name, tot, MON, famRows, hasB, fam, sku, cur, lost, nw} = F;
   const sec = [...document.querySelectorAll('section.card')].find(e => /Ficha del cliente/.test((e.querySelector('h2') || {}).textContent || '')); if (!sec) return;
   const tx = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
-  const yA = sL(S.A), yB = hasB ? sL(S.B) : '', cd = code(D.dims[cliDim].values[ci]) || '';
-  const B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4}), H = v => ({v, s: 5}), I = v => ({v, s: 6});
-  const varC = (a, b) => b > 0 ? (a > 0 ? P(a / b - 1) : P(-1)) : a > 0 ? 'nuevo' : '';
+  const yA = sL(S.A), yB = hasB ? sL(S.B) : '', cd = code(D.dims[cliDim].values[ci]) || '', nm = name.replace(/^\s*\d+\s*/, '');
   const am = [...activeMonths()].sort((a, b) => a - b), per = am.length ? MESL[am[0] - 1] + (am.length > 1 ? ' a ' + MESL[am[am.length - 1] - 1] : '') : '';
   const flt = [...S.f].filter(([k, v]) => v && v.size && k !== cliDim).map(([k, v]) => dimName(k) + ': ' + [...v].map(i => clean(D.dims[k].values[i])).join(', ')).join(' · ');
-  const rows = [], add = (...r) => rows.push(r);
-  add(H('Ficha del cliente'));
-  add(I(yA + ' · ' + per + (flt ? ' · Filtros: ' + flt : '')));
-  add();
-  const st = tx(sec.querySelector('.fhead .stb')); if (st) add(B(st));
-  add(H((cd ? cd + ' ' : '') + name));
-  [...sec.querySelectorAll('.fhead .tag')].forEach(t => add(tx(t)));
-  add(tx(sec.querySelector('.fhead .note')));
-  add();
-  // tarjetas, con los mismos textos que en pantalla
-  const vals = {cas: N(val(tot, 'cas', 0)), fn: M(val(tot, 'fn', 0)), mg: P(val(tot, 'mg', 0)), ppc: M(val(tot, 'ppc', 0))};
-  const keys = ['cas', 'fn', 'mg', 'ppc'];
-  add(B('Indicador'), B(yA), B('Comparación'));
-  [...sec.querySelectorAll('.fks .fk')].forEach((k, n) => { const c = [...k.querySelectorAll('.c')].map(tx).filter(Boolean); add(tx(k.querySelector('.t')), vals[keys[n]] || tx(k.querySelector('.v')), c[0] || '', c[1] || ''); });
-  add();
-  // evolución mensual
-  add(H('Evolución mensual')); add(I('CAS · ' + yA + (hasB ? ' y ' + yB : '')));
-  add(B('Mes'), B('CAS ' + yA), ...(hasB ? [B('CAS ' + yB), B('Variación')] : []));
-  MES.forEach((l, i) => { const a = MON[0][i + 1], b = MON[1][i + 1]; add(MESL[i], a ? N(a) : '', ...(hasB ? [b ? N(b) : '', a && b ? P(a / b - 1) : ''] : [])); });
-  add();
-  // familias
-  add(H('Qué compra, por familia')); add(I('CAS' + (hasB ? ' · comparado con ' + yB : '')));
-  add(B('Familia'), B('CAS ' + yA), ...(hasB ? [B('Variación'), B('CAS ' + yB)] : []));
-  famRows.forEach(f => add(clean(D.dims[fam].values[f.v]), N(f.a), ...(hasB ? [varC(f.a, f.b), N(f.b)] : [])));
-  add();
-  // SKU: las mismas tres listas que en pantalla, completas
-  add(H('SKU que compra')); add(I(cur.length + ' SKU'));
-  add(B('SKU'), B('CAS ' + yA), ...(hasB ? [B('Variación'), B('CAS ' + yB)] : []));
-  cur.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.a), ...(hasB ? [varC(x.a, x.b), x.b > 0 ? N(x.b) : ''] : [])));
-  if (hasB) {
-    add(); add(H('Dejó de comprar')); add(I('Compraba en ' + yB + ' y no en ' + yA + ' · ' + lost.length + ' SKU'));
-    add(B('SKU'), B('CAS ' + yB));
-    if (lost.length) lost.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.b))); else add('No dejó de comprar ningún SKU');
-    add(); add(H('Empezó a comprar')); add(I('No compraba en ' + yB + ' · ' + nw.length + ' SKU'));
-    add(B('SKU'), B('CAS ' + yA));
-    if (nw.length) nw.forEach(x => add(clean(D.dims[sku].values[x.v]), N(x.a))); else add('No sumó SKU nuevos');
-  }
-  const blob = xlsxBlob([{name: 'Ficha del cliente', rows, widths: [46, 16, 40, 30]}]);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Ficha ${(cd ? cd + ' ' : '') + name}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  // paleta
+  const W = '7A0F2E', WL = 'F3D9E1', PK = 'FBF3F5', PK2 = 'F7EBEF', G = '7D6F73', GR = '1E7B4C', RD = 'B42318', LN = 'E8DADF', DK = '2B2326', WH = 'FFFFFF';
+  const NC = 13, cells = [], merges = [], heights = {};
+  const L = c => { let s = ''; c++; while (c) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = (c - 1 - m) / 26; } return s; };
+  const put = (r, c1, c2, v, st) => { for (let c = c1; c <= c2; c++) cells.push({r, c, v: c === c1 ? v : '', st}); if (c2 > c1) merges.push(`${L(c1)}${r}:${L(c2)}${r}`); };
+  const thin = [ 'thin', LN ];
+  const S0 = {
+    band: {font: {b: 1, sz: 16, c: WH}, fill: W, al: {indent: 1}},
+    band2: {font: {sz: 10, c: WL}, fill: W, al: {indent: 1}},
+    state: {font: {b: 1, sz: 9, c: W}},
+    name: {font: {b: 1, sz: 18, c: DK}},
+    chip: {font: {sz: 9, c: W}, fill: PK2, al: {h: 'center', wrap: 1}, border: {l: ['medium', WH], r: ['medium', WH]}},
+    chipA: {font: {b: 1, sz: 9, c: WH}, fill: W, al: {h: 'center', wrap: 1}, border: {l: ['medium', WH], r: ['medium', WH]}},
+    note: {font: {i: 1, sz: 9, c: G}},
+    sec: {font: {b: 1, sz: 11, c: W}, border: {b: ['medium', W]}},
+    secSub: {font: {sz: 9, c: G}, border: {b: ['medium', W]}, al: {h: 'right'}},
+    th: {font: {b: 1, sz: 9, c: G}, fill: PK, border: {b: thin}, al: {h: 'right'}},
+    thL: {font: {b: 1, sz: 9, c: G}, fill: PK, border: {b: thin}, al: {indent: 1}},
+    td: {border: {b: thin}, al: {indent: 1}}, tdZ: {fill: 'FDF9FA', border: {b: thin}, al: {indent: 1}},
+  };
+  const A1 = (r, c) => L(c) + r, Fm = (f, v) => ({f, v});
+  const varF = (ra, rb, a, b) => Fm(`IF(${rb}>0,IF(${ra}>0,${ra}/${rb}-1,-1),IF(${ra}>0,"nuevo",""))`, b > 0 ? (a > 0 ? a / b - 1 : -1) : a > 0 ? 'nuevo' : '');
+  const num = (fmt, z, extra) => ({num: fmt, border: {b: thin}, al: {h: 'right'}, ...(z ? {fill: 'FDF9FA'} : {}), ...(extra || {})});
+  const pctSt = (v, z) => num('+0.0%;−0.0%;0.0%', z, {font: {b: 1, sz: 10, c: v > 0 ? GR : v < 0 ? RD : G}});
+  const newSt = z => ({font: {b: 1, sz: 10, c: GR}, border: {b: thin}, al: {h: 'right'}, ...(z ? {fill: 'FDF9FA'} : {})});
+  const varCell = (r, c1, c2, a, b, z, ra, rb) => { const v = b > 0 ? (a > 0 ? a / b - 1 : -1) : a > 0 ? 'nuevo' : ''; put(r, c1, c2, ra ? varF(ra, rb, a, b) : v, typeof v === 'number' ? pctSt(v, z) : v ? newSt(z) : num('0', z)); };
+  let r = 1;
+  // encabezado
+  put(r, 0, NC - 1, 'Ficha del cliente', S0.band); heights[r] = 32; r++;
+  put(r, 0, NC - 1, `Temporada ${yA}${hasB ? ' vs ' + yB : ''} · ${per}${flt ? ' · Filtros: ' + flt : ''}`, S0.band2); heights[r] = 20; r++;
+  heights[r] = 10; r++;
+  const st = tx(sec.querySelector('.fhead .stb')); if (st) { put(r, 0, NC - 1, st.toUpperCase(), S0.state); r++; }
+  put(r, 0, NC - 1, (cd ? cd + '  ·  ' : '') + nm, S0.name); heights[r] = 30; r++;
+  // etiquetas como "chips", repartidas en el ancho
+  const tags = [...sec.querySelectorAll('.fhead .tag')].map(t => ({t: tx(t).replace(/:\s*/, ' · '), a: t.classList.contains('abc')}));
+  if (tags.length) { const tl = tags.reduce((s, t) => s + Math.max(10, t.t.length), 0); let c = 0; tags.forEach((t, k) => { let w = k === tags.length - 1 ? NC - c : Math.max(2, Math.round(Math.max(10, t.t.length) / tl * NC)); if (c + w > NC) w = NC - c; if (w > 0) put(r, c, c + w - 1, t.t, t.a ? S0.chipA : S0.chip); c += w; }); heights[r] = 30; r++; }
+  put(r, 0, NC - 1, tx(sec.querySelector('.fhead .note')), S0.note); heights[r] = 18; r++;
+  heights[r] = 12; r++;
+  // indicadores en tarjetas
+  put(r, 0, NC - 1, 'INDICADORES', S0.sec); heights[r] = 20; r++; heights[r] = 6; r++;
+  const fks = [...sec.querySelectorAll('.fks .fk')], spans = [[0, 2], [3, 5], [6, 8], [9, 10], [11, 12]];
+  const cardRow = r, d0 = cardRow + 7;
+  const cA = val(tot, 'cas', 0), cB = hasB ? (() => { let t = 0; am.forEach(m => t += MON[1][m]); return t; })() : 0, fA = val(tot, 'fn', 0), ccA = val(tot, 'cc', 0), vbA = val(tot, 'vb', 0), dsA = tot[MI.desc], {TF, TC, TK, TV, TD} = F;
+  // filas de base (en este orden): la posición de cada una se usa en las fórmulas
+  const BK = ['casA', 'casB', 'fn', 'cc', 'vb', 'ds', 'TK', 'TF', 'TC', 'TV', 'TD'], G7 = k => A1(d0 + BK.indexOf(k), 6), g = G7;
+  const yBt = hasB ? yB : '';
+  const iff = (cond, expr) => `IF(${cond},${expr},"")`;
+  const cardDefs = [
+    {l: 'CAS', v: Fm(g('casA'), cA), f: '#,##0', l1: Fm(iff(`${g('TK')}<>0`, `${g('casA')}/${g('TK')}`), TK ? cA / TK : ''), f1: '0.0% "del CAS de la compañía"', c1: W, l2: Fm(g('TK'), TK), f2: '"Compañía: "#,##0" CAS"'},
+    {l: 'FACTURACIÓN NETA', v: Fm(g('fn'), fA), f: '"$ "#,##0,," M"', l1: Fm(iff(`${g('TF')}<>0`, `${g('fn')}/${g('TF')}`), TF ? fA / TF : ''), f1: '0.0% "de la facturación compañía"', c1: W, l2: Fm(g('TF'), TF), f2: '"Compañía: $ "#,##0,," M"'},
+    {l: 'PRECIO NETO POR CAS', v: Fm(iff(`${g('casA')}<>0`, `${g('fn')}/${g('casA')}`), cA ? fA / cA : ''), f: '"$ "#,##0', l1: Fm(iff(`AND(${g('casA')}<>0,${g('TK')}<>0,${g('TF')}<>0)`, `(${g('fn')}/${g('casA')})/(${g('TF')}/${g('TK')})-1`), cA && TK && TF ? (fA / cA) / (TF / TK) - 1 : ''), f1: '+0.0% "vs compañía";-0.0% "vs compañía"', c1: cA && TK && TF ? (fA / cA >= TF / TK ? GR : RD) : G, l2: Fm(iff(`${g('TK')}<>0`, `${g('TF')}/${g('TK')}`), TK ? TF / TK : ''), f2: '"Compañía: $ "#,##0'},
+    {l: 'MARGEN COMERCIAL', v: Fm(iff(`${g('fn')}<>0`, `${g('cc')}/${g('fn')}`), fA ? ccA / fA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('fn')}<>0,${g('TF')}<>0)`, `(${g('cc')}/${g('fn')}-${g('TC')}/${g('TF')})*100`), fA && TF ? (ccA / fA - TC / TF) * 100 : ''), f1: '+0.0" pp vs compañía";-0.0" pp vs compañía"', c1: fA && TF ? (ccA / fA >= TC / TF ? GR : RD) : G, l2: Fm(iff(`${g('TF')}<>0`, `${g('TC')}/${g('TF')}`), TF ? TC / TF : ''), f2: '"Compañía: "0.0%'},
+    {l: 'DTO PROMEDIO', v: Fm(iff(`${g('vb')}<>0`, `${g('ds')}/${g('vb')}`), vbA ? dsA / vbA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('vb')}<>0,${g('TV')}<>0)`, `(${g('ds')}/${g('vb')}-${g('TD')}/${g('TV')})*100`), vbA && TV ? (dsA / vbA - TD / TV) * 100 : ''), f1: '+0.0" pp vs compañía";-0.0" pp vs compañía"', c1: vbA && TV ? (dsA / vbA <= TD / TV ? GR : RD) : G, l2: Fm(iff(`${g('TV')}<>0`, `${g('TD')}/${g('TV')}`), TV ? TD / TV : ''), f2: '"Compañía: "0.0%'}];
+  const cardB = (top, bot) => ({l: ['thick', WH], r: ['thick', WH], ...(top ? {t: ['medium', W]} : {}), ...(bot ? {b: ['thin', LN]} : {})});
+  cardDefs.forEach((cd2, n) => { const [a, b] = spans[n];
+    put(r, a, b, cd2.l, {font: {b: 1, sz: 8, c: G}, fill: PK, border: cardB(1, 0), al: {indent: 1}});
+    put(r + 1, a, b, cd2.v, {font: {b: 1, sz: 17, c: W}, fill: PK, num: cd2.f, border: cardB(0, 0), al: {h: 'left', indent: 1}});
+    put(r + 2, a, b, cd2.l1, {font: {b: 1, sz: 9, c: cd2.c1}, fill: PK, num: cd2.f1, border: cardB(0, 0), al: {h: 'left', indent: 1, wrap: 1}});
+    put(r + 3, a, b, cd2.l2, {font: {sz: 9, c: G}, fill: PK, num: cd2.f2, border: cardB(0, 1), al: {h: 'left', indent: 1, wrap: 1}}); });
+  heights[r] = 18; heights[r + 1] = 32; heights[r + 2] = 26; heights[r + 3] = 24; r += 4;
+  heights[r] = 14; r++;
+  // de dónde salen los indicadores: los valores base; las tarjetas de arriba son fórmulas sobre estas celdas
+  put(r, 0, 8, 'DE DÓNDE SALEN LOS INDICADORES', S0.sec); put(r, 9, NC - 1, 'las tarjetas de arriba se calculan con estas celdas', S0.secSub); heights[r] = 20; r++; heights[r] = 6; r++;
+  const per2 = `${per} ${yA}`;
+  const base = [
+    ['CAS del cliente · ' + per2, cA, '#,##0', 'Volumen del cliente en el período'],
+    ['CAS del cliente · ' + (hasB ? per + ' ' + yB : '(sin comparación)'), hasB ? cB : '', '#,##0', 'Mismos meses, temporada anterior'],
+    ['Facturación neta del cliente', fA, '"$ "#,##0', 'Precio = Facturación ÷ CAS'],
+    ['Contribución comercial del cliente', ccA, '"$ "#,##0', 'Margen = Contribución ÷ Facturación'],
+    ['Venta bruta del cliente', vbA, '"$ "#,##0', ''],
+    ['Descuentos del cliente', dsA, '"$ "#,##0', 'DTO promedio = Descuentos ÷ Venta bruta'],
+    ['CAS compañía (todos los clientes)', TK, '#,##0', 'Respeta los filtros del dashboard'],
+    ['Facturación neta compañía', TF, '"$ "#,##0', ''],
+    ['Contribución comercial compañía', TC, '"$ "#,##0', ''],
+    ['Venta bruta compañía', TV, '"$ "#,##0', ''],
+    ['Descuentos compañía', TD, '"$ "#,##0', '']];
+  if (r !== d0) console.warn('fila base', r, d0);
+  base.forEach(([l, v, f, n], k) => { const z = k % 2; put(r, 0, 5, l, z ? S0.tdZ : S0.td); put(r, 6, 8, v, {...num(f, z), font: {b: 1, sz: 10, c: DK}}); put(r, 9, NC - 1, n, {font: {i: 1, sz: 9, c: G}, border: {b: thin}, al: {indent: 1}, ...(z ? {fill: 'FDF9FA'} : {})}); r++; });
+  heights[r] = 14; r++;
+  // evolución mensual (horizontal, como el gráfico)
+  put(r, 0, 8, 'EVOLUCIÓN MENSUAL · CAS', S0.sec); put(r, 9, NC - 1, hasB ? `${yA} vs ${yB}` : yA, S0.secSub); heights[r] = 20; r++; heights[r] = 6; r++;
+  put(r, 0, 0, '', S0.thL); MES.forEach((m, i) => put(r, i + 1, i + 1, MESL[i].slice(0, 3).replace(/^./, c => c.toUpperCase()), {...S0.th, al: {h: 'center'}})); r++;
+  const tA = am.reduce((t, m) => t + MON[0][m], 0), tB = am.reduce((t, m) => t + MON[1][m], 0);
+  const rA = r, rB = r + 1;
+  put(r, 0, 0, yA, {...S0.td, font: {b: 1, sz: 10, c: W}}); MES.forEach((m, i) => { const v = MON[0][i + 1]; put(r, i + 1, i + 1, v ? v : '', {...num('#,##0'), font: {b: 1, sz: 10, c: DK}}); }); r++;
+  if (hasB) { put(r, 0, 0, yB, {...S0.td, font: {b: 1, sz: 10, c: G}}); MES.forEach((m, i) => { const v = MON[1][i + 1]; put(r, i + 1, i + 1, v ? v : '', {...num('#,##0'), font: {sz: 10, c: G}}); }); r++;
+    put(r, 0, 0, 'Variación', {...S0.td, font: {sz: 9, c: G}}); MES.forEach((m, i) => { const a = MON[0][i + 1], b = MON[1][i + 1], ra = A1(rA, i + 1), rb = A1(rB, i + 1); put(r, i + 1, i + 1, Fm(`IF(AND(N(${ra})>0,N(${rb})>0),${ra}/${rb}-1,"")`, a > 0 && b > 0 ? a / b - 1 : ''), {...pctSt(a > 0 && b > 0 ? a / b - 1 : 0), font: {b: 1, sz: 9, c: a > b ? GR : RD}}); }); r++; }
+  { const c1 = am.length ? am[0] : 1, c2 = am.length ? am[am.length - 1] : 12, rg = rr => `${A1(rr, c1)}:${A1(rr, c2)}`, tot = {font: {b: 1, sz: 10, c: DK}, fill: PK, border: {b: thin}, al: {h: 'right'}};
+    put(r, 0, 2, `Total ${per}`, {...tot, al: {indent: 1}}); put(r, 3, 4, Fm(`SUM(${rg(rA)})`, tA), {...tot, num: `#,##0" CAS ${yA}"`});
+    if (hasB) { put(r, 5, 7, Fm(`SUM(${rg(rB)})`, tB), {...tot, num: `#,##0" CAS ${yB}"`, font: {sz: 10, c: G}}); put(r, 8, 9, Fm(`IF(${A1(r, 5)}>0,${A1(r, 3)}/${A1(r, 5)}-1,"")`, tB ? tA / tB - 1 : ''), {...tot, num: '+0.0%;-0.0%', font: {b: 1, sz: 10, c: tA >= tB ? GR : RD}}); put(r, 10, NC - 1, '', tot); }
+    else put(r, 5, NC - 1, '', tot); r++; }
+  heights[r] = 14; r++;
+  // familias, con barra de peso
+  const famT = famRows.reduce((s, f) => s + Math.max(0, f.a), 0);
+  put(r, 0, 8, 'QUÉ COMPRA, POR FAMILIA · CAS', S0.sec); put(r, 9, NC - 1, hasB ? 'comparado con ' + yB : '', S0.secSub); heights[r] = 20; r++; heights[r] = 6; r++;
+  put(r, 0, 3, 'Familia', S0.thL); put(r, 4, 5, 'CAS ' + yA, S0.th); put(r, 6, 7, hasB ? 'Variación' : '', S0.th); put(r, 8, 9, hasB ? 'CAS ' + yB : '', S0.th); put(r, 10, 10, 'Peso', S0.th); put(r, 11, 12, '', S0.thL); r++;
+  const fr0 = r, fr1 = r + famRows.length - 1;
+  famRows.forEach((f, k) => { const z = k % 2, p = famT ? Math.max(0, f.a) / famT : 0;
+    put(r, 0, 3, clean(D.dims[fam].values[f.v]), {...(z ? S0.tdZ : S0.td), font: {b: 1, sz: 10, c: DK}}); put(r, 4, 5, f.a, {...num('#,##0', z), font: {b: 1, sz: 10, c: DK}});
+    if (hasB) { varCell(r, 6, 7, f.a, f.b, z, A1(r, 4), A1(r, 8)); put(r, 8, 9, f.b || '', {...num('#,##0', z), font: {sz: 10, c: G}}); } else { put(r, 6, 7, '', num('0', z)); put(r, 8, 9, '', num('0', z)); }
+    put(r, 10, 10, Fm(`IF(${A1(r, 4)}>0,${A1(r, 4)}/SUMIF(${A1(fr0, 4)}:${A1(fr1, 4)},">0"),0)`, p), num('0%', z)); put(r, 11, 12, Fm(`REPT("█",MAX(IF(${A1(r, 10)}>0,1,0),ROUND(${A1(r, 10)}*16,0)))`, '█'.repeat(Math.max(p > 0 ? 1 : 0, Math.round(p * 16)))), {font: {sz: 9, c: W}, border: {b: thin}, ...(z ? {fill: 'FDF9FA'} : {})}); r++; });
+  heights[r] = 14; r++;
+  // listas de SKU
+  const skuList = (title, sub, items, cols) => {
+    put(r, 0, 8, title, S0.sec); put(r, 9, NC - 1, sub, S0.secSub); heights[r] = 20; r++; heights[r] = 6; r++;
+    put(r, 0, 6, 'SKU', S0.thL); cols.forEach((c, j) => put(r, 7 + j * 2, 8 + j * 2 + (j === cols.length - 1 ? NC - 9 - j * 2 : 0), c.h, S0.th)); r++;
+    if (!items.length) { put(r, 0, NC - 1, sub.startsWith('No') ? sub : 'Sin SKU', S0.note); r++; }
+    items.forEach((x, k) => { const z = k % 2; put(r, 0, 6, clean(D.dims[sku].values[x.v]), z ? S0.tdZ : S0.td); cols.forEach((c, j) => { const c1 = 7 + j * 2, c2 = 8 + j * 2 + (j === cols.length - 1 ? NC - 9 - j * 2 : 0); c.f(x, c1, c2, z); }); r++; });
+    heights[r] = 14; r++;
+  };
+  const casA = {h: 'CAS ' + yA, f: (x, a, b, z) => put(r, a, b, x.a, {...num('#,##0', z), font: {b: 1, sz: 10, c: DK}})}, casB = {h: 'CAS ' + yB, f: (x, a, b, z) => put(r, a, b, x.b > 0 ? x.b : '', {...num('#,##0', z), font: {sz: 10, c: G}})}, vr = {h: 'Variación', f: (x, a, b, z) => varCell(r, a, b, x.a, x.b, z, A1(r, 7), A1(r, 11))};
+  skuList('SKU QUE COMPRA', `${cur.length} SKU`, cur, hasB ? [casA, vr, casB] : [casA]);
+  if (hasB) { skuList('DEJÓ DE COMPRAR', `compraba en ${yB} · ${lost.length} SKU`, lost, [{h: 'CAS ' + yB, f: (x, a, b, z) => put(r, a, b, x.b, {...num('#,##0', z), font: {b: 1, sz: 10, c: RD}})}]);
+    skuList('EMPEZÓ A COMPRAR', `no compraba en ${yB} · ${nw.length} SKU`, nw, [{h: 'CAS ' + yA, f: (x, a, b, z) => put(r, a, b, x.a, {...num('#,##0', z), font: {b: 1, sz: 10, c: GR}})}]); }
+  put(r, 0, NC - 1, 'Las celdas de variación, peso, totales y las tarjetas de indicadores son fórmulas: hacé clic en una para ver cómo se calcula.', S0.note); r++;
+  const now = new Date(); put(r, 0, NC - 1, `Generado desde el Dashboard Comercial el ${now.toLocaleDateString('es-AR')} a las ${now.toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'})}`, S0.note);
+  const blob = xlsxRich({name: 'Ficha del cliente', widths: [13, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5], cells, merges, heights});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Ficha ${(cd ? cd + ' ' : '') + nm}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 const popcount = v => { let k = 0; while (v) { k += v & 1; v >>= 1; } return k; };
 function drawFicha() { const svg = $('fchart'); if (!svg || !S._ficha) return; const M = S._ficha, k = S.fichaM === 'cas' ? 'int' : 'money'; const ser = [Array.from({length:12}, (x, i) => M[0][i + 1])]; if (S.B >= 0) ser.push(Array.from({length:12}, (x, i) => M[1][i + 1])); drawBarsTo(svg, ser, k); }
