@@ -1338,7 +1338,7 @@ function render() {
   S._r = r;
   $('iss').innerHTML = issuesHtml();
   if (['totcli','fn','mb','cc'].includes(S.metric)) S.metric = 'cas';
-  $('kpis').innerHTML = kpiHtml(r, ['cas','fn','mb','cli','nocli']);
+  $('kpis').innerHTML = kpiHtml(r, ['cas','fn','mb','cli','nocli']); $('kband').style.display = '';
   $('evoT').textContent = MET[S.metric].l + (S.cum ? ' acumulada' : ' por mes');
   { const k = MET[S.metric].k; $('evoS').dataset.u = k === 'money' ? 'Valores en millones de $. ' : k === 'pct' ? 'Valores en %. ' : ''; }
   $('evoS').textContent = $('evoS').dataset.u + 'Clic en un mes para filtrar. Hacé clic en otra tarjeta de arriba para cambiar el indicador.';
@@ -1781,7 +1781,7 @@ function renderCli() {
   const app = $('app'), q = computeCli();
   if (S.client == null || S.client < 0) { const t = q.list.slice().sort((a, b) => b.fnA - a.fnA)[0]; S.client = t ? t.ci : -1; }
   cliFinding(q);
-  $('kpis').innerHTML = kpiHtml(compute(), ['totcli','cli','nocli'], true);
+  $('kpis').innerHTML = kpiHtml(compute(), ['totcli','cli','nocli'], true); $('kband').style.display = '';
   if (app.dataset.built !== 'cli') {
     app.innerHTML = `<div id="iss"></div><section class="card" id="ficha"></section>
     <section class="card" id="par"></section>
@@ -1944,7 +1944,7 @@ function famListHtml(q) {
 function renderFam() {
   const app = $('app'), q = computeFam();
   if (!q) { app.dataset.built = ''; app.innerHTML = '<section class="card"><p class="empty">El Excel no tiene una columna "Familia".</p></section>'; return; }
-  $('kpis').innerHTML = famKpis(q);
+  $('kpis').innerHTML = ''; $('kband').style.display = 'none';
   const top = q.list.slice().sort((a, b) => b.casA - a.casA)[0], up = q.list.filter(x => x.est === 'up').length, dn = q.list.filter(x => x.est === 'down').length;
   $('finding').innerHTML = `<b>${nf0.format(q.list.filter(x => x.casA > 0).length)}</b> familias vendieron en ${esc(sL(S.A))}${top ? `. La que más pesa es <b>${esc(top.name)}</b> (${nf1.format(top.pesoA * 100)} % de los CAS)` : ''}${q.hasB ? `. <b>${nf0.format(up)}</b> crecen y <b>${nf0.format(dn)}</b> caen contra ${esc(sL(S.B))}.` : '.'}`;
   if (app.dataset.built !== 'fam') {
