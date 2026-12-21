@@ -1194,57 +1194,86 @@ function cliHtml(r) {
   return `<div class="hd"><div><h2>Clientes</h2><p class="sub">${sub} Clic en un cliente para abrir su ficha.</p></div><button class="btn" data-tab="cli">Ver análisis de clientes →</button></div>
   <div class="tabs">${Object.keys(T).map(k => `<button class="${S.cliTab === k ? 'on' : ''}" data-cli="${k}">${T[k]} · ${L[k].length}</button>`).join('')}</div>
   <div class="seg" style="margin:10px 0 4px"><button class="${S.pvView === 'pv' ? 'on' : ''}" data-pvv="pv">Tabla dinámica</button><button class="${S.pvView === 'list' ? 'on' : ''}" data-pvv="list">Lista</button></div>
-  ${S.pvView === 'pv' ? (S._pv = {l: S.cliTab === 'all' ? (() => { const have = new Set(l.map(x => x.i)), ex = []; for (let i = 0; i < r.nc; i++) if (!have.has(i) && (cA[i] || cB[i])) ex.push({i, ca: cA[i], cb: cB[i], fa: r.CF[i * 2], fb: r.CF[i * 2 + 1], st: '', ret: 1}); return l.concat(ex); })() : l, r, est: estTd, mA, mB, TF: (() => { let t = 0; for (let i = 0; i < r.nc; i++) t += r.CF[i * 2] || 0; return t; })()}, pvShell()) : `<div class="scroll cliall"><table class="tbl"><thead><tr>${preTh()}<th class="r"><button>CAS ${esc(sL(S.A))}</button></th><th class="r"><button>Acum. ${esc(sL(S.A))}</button></th><th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button>Acum. ${esc(sL(S.B))}</button></th><th class="r"><button>Variación CAS</button></th><th class="r"><button>Fact. ${esc(sL(S.A))}</button></th>${estTh()}</tr></thead><tbody>
+  ${S.pvView === 'pv' ? ((S._pv = S._pv || {}).res = {l: S.cliTab === 'all' ? (() => { const have = new Set(l.map(x => x.i)), ex = []; for (let i = 0; i < r.nc; i++) if (!have.has(i) && (cA[i] || cB[i])) ex.push({i, ca: cA[i], cb: cB[i], fa: r.CF[i * 2], fb: r.CF[i * 2 + 1], st: '', ret: 1}); return l.concat(ex); })() : l, r, est: estTd, mA, mB, TF: (() => { let t = 0; for (let i = 0; i < r.nc; i++) t += r.CF[i * 2] || 0; return t; })()}, pvShell('res')) : `<div class="scroll cliall"><table class="tbl"><thead><tr>${preTh()}<th class="r"><button>CAS ${esc(sL(S.A))}</button></th><th class="r"><button>Acum. ${esc(sL(S.A))}</button></th><th class="r"><button>CAS ${esc(sL(S.B))}</button></th><th class="r"><button>Acum. ${esc(sL(S.B))}</button></th><th class="r"><button>Variación CAS</button></th><th class="r"><button>Fact. ${esc(sL(S.A))}</button></th>${estTh()}</tr></thead><tbody>
   ${l.map(x => { const d = delta(x.ca, x.cb, 'cas'), diff = x.ca - x.cb, tb = S.cliTab === 'all' ? x.st : S.cliTab; return `<tr data-cl="${x.i}">${preTd(x.i)}<td class="r"><b>${x.ca ? fmt(x.ca, 'int') : '—'}</b></td>${acTd(mA, x.i)}<td class="r">${x.cb ? fmt(x.cb, 'int') : '—'}</td>${acTd(mB, x.i)}<td class="r">${tb === 'new' ? '<span class="d up">nuevo</span>' : tb === 'lost' ? '<span class="d down">−100 %</span>' : !x.ca && !x.cb ? '—' : !x.cb ? '<span class="d up">nuevo</span>' : !x.ca ? '<span class="d down">−100 %</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td><td class="r">${x.fa ? fmt(x.fa, 'money') : '—'}</td>${estTd(x.i)}</tr>`; }).join('')}</tbody></table></div>`}
   ${l.length ? '' : '<p class="empty">No hay clientes en este grupo con los filtros actuales.</p>'}${S.pvView === 'pv' ? '' : `<p class="note">${l.length > 15 ? nf0.format(l.length) + ' clientes. Bajá dentro de la tabla para verlos todos. ' : ''}* Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses.</p>`}`;
 }
-/* ---------- tabla dinámica de clientes ---------- */
+/* ---------- tablas dinámicas de clientes (Resumen y Listado de la cartera) ---------- */
 const PV_DIMS = [['gerencia','Gerencia'],['zona','Zona'],['canal','Canal'],['ag de ventas','Agente de ventas'],['zonas - sap','Zona SAP'],['estado','Estado']];
-function pvShell() {
-  const sel = n => `<select data-pvl="${n}"><option value="">(ninguno)</option>${PV_DIMS.filter(([k]) => k === S.pvLv[n] || !S.pvLv.slice(0, n).includes(k)).map(([k, l]) => `<option value="${k}"${S.pvLv[n] === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-  return `<div class="pvbar"><span class="flat">Abrir por</span>${sel(0)}<span class="flat">›</span>${sel(1)}<span class="flat">›</span>${sel(2)}<span class="flat">› Cliente</span>
-    <input id="pvQ" type="search" placeholder="Buscar cliente…" value="${esc(S.pvQ)}" autocomplete="off"><button class="btn" data-pvall="1">Abrir todo</button><button class="btn" data-pvall="0">Cerrar todo</button><button class="btn" data-pvx="1">Descargar Excel</button></div>
-  <div id="pvBox">${pvBody()}</div>`;
+const pvSt = ik => { S.PV = S.PV || {}; return S.PV[ik] || (S.PV[ik] = {lv: ['gerencia', 'ag de ventas', ''], open: new Set(), sort: {k: 'ca', d: -1}, q: ''}); };
+const pvTabName = () => ({all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab]);
+function pvShell(ik) {
+  const P = pvSt(ik), sel = n => `<select data-pvl="${n}"><option value="">(ninguno)</option>${PV_DIMS.filter(([k]) => k === P.lv[n] || !P.lv.slice(0, n).includes(k)).map(([k, l]) => `<option value="${k}"${P.lv[n] === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div data-pi="${ik}"><div class="pvbar"><span class="flat">Abrir por</span>${sel(0)}<span class="flat">›</span>${sel(1)}<span class="flat">›</span>${sel(2)}<span class="flat">› Cliente</span>
+    <input class="pvq" type="search" placeholder="Buscar cliente…" value="${esc(P.q)}" autocomplete="off"><button class="btn" data-pvall="1">Abrir todo</button><button class="btn" data-pvall="0">Cerrar todo</button><button class="btn" data-pvx="1">Descargar Excel</button></div>
+  <div class="pvbox">${pvBody(ik)}</div></div>`;
 }
-function pvTree() {
-  const {l, TF} = S._pv, q = nrm(S.pvQ || ''), lv = S.pvLv.filter(Boolean);
+const pvRefresh = ik => { const box = document.querySelector(`[data-pi="${ik}"] .pvbox`); if (box) box.innerHTML = pvBody(ik); };
+function pvTree(ik) {
+  const P = pvSt(ik), {l, TF} = S._pv[ik], q = nrm(P.q || ''), lv = P.lv.filter(Boolean), mc = S._pv[ik].mc;
   const leaves = l.filter(x => !q || nrm(clean(D.dims[cliDim].values[x.i])).includes(q) || (code(D.dims[cliDim].values[x.i]) || '').includes(q));
-  const mk = (key, label) => ({key, label, ca: 0, cb: 0, fa: 0, n: 0, kids: new Map(), leaves: []});
+  const mk = (key, label) => ({key, label, ca: 0, cb: 0, fa: 0, cc: 0, n: 0, kids: new Map(), leaves: [], m: mc ? new Float64Array(12) : null});
+  const addTo = (node, x) => { node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.cc += x.cc || 0; node.n++; if (mc) { const a = mc(x.i); for (let k = 0; k < 12; k++) node.m[k] += a[k]; } };
   const root = mk('', 'Total');
-  for (const x of leaves) { let node = root; node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.n++;
-    lv.forEach((k, d) => { const v = cInfo(x.i, k) || '(sin dato)', kk = node.key + '|' + v; if (!node.kids.has(v)) node.kids.set(v, mk(kk, v)); node = node.kids.get(v); node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.n++; });
+  for (const x of leaves) { let node = root; addTo(node, x);
+    lv.forEach(k => { const v = cInfo(x.i, k) || '(sin dato)', kk = node.key + '|' + v; if (!node.kids.has(v)) node.kids.set(v, mk(kk, v)); node = node.kids.get(v); addTo(node, x); });
     node.leaves.push(x); }
   return {root, TF, lv};
 }
 const pvAcc = leaves => { const mk = k => { const P = leaves.filter(x => x[k] > 0).sort((a, b) => b[k] - a[k]), t = P.reduce((s, x) => s + x[k], 0); let acc = 0; const m = new Map(); P.forEach(x => { acc += x[k]; m.set(x.i, t ? acc / t : 0); }); return m; }; return {A: mk('ca'), B: mk('cb')}; };
-const pvVal = (n, k) => k === 'name' ? n.label : k === 'n' ? n.n : k === 'dv' ? (n.cb ? n.ca / n.cb - 1 : n.ca ? 9e9 : -9e9) : n[k];
-function pvBody() {
-  const {root, TF, lv} = pvTree(), est = S._pv.est, sk = S.pvSort, cmp = (a, b) => { const p = pvVal(a, sk.k), r = pvVal(b, sk.k); return (typeof p === 'string' ? p.localeCompare(r) : p - r) * sk.d; };
-  const th = (k, l, c) => `<th class="${c || 'r'}"><button data-pvs="${k}">${l}${sk.k === k ? (sk.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
-  const cells = (n, ac, isLeaf) => { const d = delta(n.ca, n.cb, 'cas'), diff = n.ca - n.cb; return `<td class="r">${isLeaf ? '' : nf0.format(n.n)}</td><td class="r"><b>${n.ca ? fmt(n.ca, 'int') : '—'}</b></td>${ac ? acTd(ac.A, n.i) : '<td></td>'}<td class="r">${n.cb ? fmt(n.cb, 'int') : '—'}</td>${ac ? acTd(ac.B, n.i) : '<td></td>'}<td class="r">${!n.ca && !n.cb ? '—' : !n.cb ? '<span class="d up">nuevo</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td><td class="r">${n.fa ? fmt(n.fa, 'money') : '—'}</td><td class="r">${TF && n.fa > 1000 ? nf1.format(n.fa / TF * 100) + ' %' : '—'}</td>`; };
-  const out = [];
+const pvVal = (n, k) => k === 'name' ? n.label : k === 'n' ? n.n : k === 'dv' ? (n.cb ? n.ca / n.cb - 1 : n.ca ? 9e9 : -9e9) : k === 'mg' ? (n.fa > 1000 ? n.cc / n.fa : -9e9) : k === 'abc' ? ({A: 1, B: 2, C: 3}[n.abc] || 9) : k === 'mes' ? (n.mes || 0) : n[k];
+// columnas de cada tabla
+function pvCols(ik) {
+  const D0 = S._pv[ik], TF = D0.TF, yA = esc(sL(S.A)), yB = esc(sL(S.B)), hasB = S.B >= 0, E = '<td></td>';
+  const vcell = n => { const d = delta(n.ca, n.cb, 'cas'), diff = n.ca - n.cb; return `<td class="r">${!n.ca && !n.cb ? '—' : !n.cb ? '<span class="d up">nuevo</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td>`; };
+  const c = {
+    n: {h: 'Clientes', s: 'n', g: n => `<td class="r">${nf0.format(n.n)}</td>`, l: () => E},
+    abc: {h: 'ABC', s: 'abc', cl: 'c', g: () => E, l: x => `<td class="c">${x.abc && x.abc !== '–' ? `<span class="abcb" style="background:${ABC_COL[x.abc]}">${x.abc}</span>` : ''}</td>`},
+    ca: {h: 'CAS ' + yA, s: 'ca', g: n => `<td class="r"><b>${n.ca ? fmt(n.ca, 'int') : '—'}</b></td>`},
+    acA: {h: 'Acum. ' + yA, tip: '% acumulado por CAS en cada nivel, con lo filtrado', g: (n, ac) => ac ? acTd(ac.A, n.i) : E},
+    cb: {h: 'CAS ' + yB, s: 'cb', g: n => `<td class="r">${n.cb ? fmt(n.cb, 'int') : '—'}</td>`},
+    acB: {h: 'Acum. ' + yB, tip: '% acumulado por CAS en cada nivel, con lo filtrado', g: (n, ac) => ac ? acTd(ac.B, n.i) : E},
+    dv: {h: 'Variación CAS', s: 'dv', g: vcell},
+    fa: {h: 'Fact. ' + yA, s: 'fa', g: n => `<td class="r">${n.fa ? fmt(n.fa, 'money') : '—'}</td>`},
+    pf: {h: '% fact.', tip: 'Peso sobre la facturación total', g: n => `<td class="r">${TF && n.fa > 1000 ? nf1.format(n.fa / TF * 100) + ' %' : '—'}</td>`},
+    mg: {h: 'Margen', s: 'mg', tip: 'Contribución comercial ÷ Facturación', g: n => `<td class="r">${n.fa > 1000 ? fmt(n.cc / n.fa, 'pct') : '—'}</td>`},
+    mes: {h: 'Meses', s: 'mes', g: () => E, l: x => `<td class="r">${x.mes || 0}</td>`},
+    spk: {h: 'Mes a mes', cl: '', g: n => `<td>${n.m ? pvSpark(n.m) : ''}</td>`},
+  };
+  const keys = ik === 'res' ? ['n', 'ca', 'acA', 'cb', 'acB', 'dv', 'fa', 'pf'] : ['n', 'abc', 'ca', 'acA', ...(hasB ? ['dv'] : []), 'fa', 'pf', 'mg', 'mes', 'spk'];
+  return keys.map(k => ({k, ...c[k]}));
+}
+const pvSpark = a => { const ms = D.seasons[S.A].months, mx = Math.max(...a, 1); return `<svg class="mini" viewBox="0 0 60 18" preserveAspectRatio="none">${Array.from(a).map((v, i) => ms.includes(i + 1) ? `<rect x="${i * 5}" y="${18 - Math.max(0, v) / mx * 18}" width="4" height="${Math.max(0, v) / mx * 18 || .5}" fill="var(--wine)"/>` : '').join('')}</svg>`; };
+function pvBody(ik) {
+  const P = pvSt(ik), {root, lv} = pvTree(ik), D0 = S._pv[ik], est = D0.est, cols = pvCols(ik), sk = P.sort, cmp = (a, b) => { const p = pvVal(a, sk.k), r = pvVal(b, sk.k); return ((typeof p === 'string' ? p.localeCompare(r) : p - r) * sk.d) || (b.ca - a.ca); };
+  const th = cl => `<th class="${cl.cl != null ? cl.cl : 'r'}"><button${cl.s ? ` data-pvs="${cl.s}"` : ''}${cl.tip ? ` title="${esc(cl.tip)}"` : ''}>${cl.h}${cl.s && sk.k === cl.s ? (sk.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
+  const rowCells = (n, ac, leaf) => cols.map(cl => leaf && cl.l ? cl.l(n) : cl.g(n, ac)).join('');
+  const estN = est ? 3 : 0, out = [];
   const walk = (node, depth) => {
     const kids = [...node.kids.values()].sort(cmp); kids.forEach(k => { k.i = k.key; }); const gac = pvAcc(kids);
-    for (const k of kids) { const open = S.pvOpen.has(k.key) || !!S.pvQ; out.push(`<tr class="pvg pvd${depth}" data-pv="${esc(k.key)}"><td style="padding-left:${10 + depth * 20}px"><span class="pvt">${open ? '▾' : '▸'}</span> <b>${esc(k.label)}</b></td>${cells(k, gac)}<td></td><td></td><td></td></tr>`); if (open) walk(k, depth + 1); }
-    if (!node.kids.size) { const ac = pvAcc(node.leaves); const lf = node.leaves.map(x => ({...x, label: clean(D.dims[cliDim].values[x.i]), n: 1})).sort(cmp); for (const x of lf) out.push(`<tr class="pvl" data-cl="${x.i}"><td style="padding-left:${10 + depth * 20 + 14}px"><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(x.label.replace(/^\s*\d+\s*/, ''))}</td>${cells(x, ac, 1)}${est(x.i)}</tr>`); }
+    for (const k of kids) { const open = P.open.has(k.key) || !!P.q; out.push(`<tr class="pvg pvd${depth}" data-pv="${esc(k.key)}"><td style="padding-left:${10 + depth * 20}px"><span class="pvt">${open ? '▾' : '▸'}</span> <b>${esc(k.label)}</b></td>${rowCells(k, gac)}${'<td></td>'.repeat(estN)}</tr>`); if (open) walk(k, depth + 1); }
+    if (!node.kids.size) { const ac = pvAcc(node.leaves); const lf = node.leaves.map(x => ({...x, label: clean(D.dims[cliDim].values[x.i]), n: 1, m: D0.mc ? D0.mc(x.i) : null})).sort(cmp);
+      for (const x of lf) out.push(`<tr class="pvl" data-open="${x.i}"><td style="padding-left:${10 + depth * 20 + 14}px"><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(x.label.replace(/^\s*\d+\s*/, ''))}</td>${rowCells(x, ac, 1)}${est ? est(x.i) : ''}</tr>`); }
   };
   walk(root, 0);
-  return `<div class="scroll pvsc"><table class="tbl pvt-tbl"><thead><tr>${th('name', lv.length ? PV_DIMS.filter(([k]) => lv.includes(k)).sort((a, b) => lv.indexOf(a[0]) - lv.indexOf(b[0])).map(x => x[1]).join(' › ') + ' › Cliente' : 'Cliente', 'l')}${th('n', 'Clientes')}${th('ca', 'CAS ' + esc(sL(S.A)))}<th class="r"><button title="% acumulado por CAS dentro de lo que estás viendo: se recalcula con los filtros, la pestaña, la búsqueda y dentro de cada grupo">Acum. ${esc(sL(S.A))}</button></th>${th('cb', 'CAS ' + esc(sL(S.B)))}<th class="r"><button title="% acumulado por CAS dentro de lo que estás viendo: se recalcula con los filtros, la pestaña, la búsqueda y dentro de cada grupo">Acum. ${esc(sL(S.B))}</button></th>${th('dv', 'Variación CAS')}${th('fa', 'Fact. ' + esc(sL(S.A)))}<th class="r"><button>% fact.</button></th>${estTh()}</tr></thead>
-  <tbody>${out.join('') || '<tr><td colspan="12" class="empty">No hay clientes con esa búsqueda.</td></tr>'}</tbody><tfoot><tr class="pvtot"><td><b>Total</b></td>${cells(root)}<td></td><td></td><td></td></tr></tfoot></table></div>
-  <p class="note">Tocá una fila para abrirla o cerrarla; tocá un cliente para ver su ficha. Tocá un título para ordenar. El acumulado se calcula en cada nivel: entre gerencias (o lo que elijas), entre los agentes de cada gerencia y entre los clientes de cada agente, siempre con lo filtrado. * Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses. Respeta la pestaña elegida arriba (${esc({all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab])}) y todos los filtros.</p>`;
+  const nc = 1 + cols.length + estN, first = lv.length ? PV_DIMS.filter(([k]) => lv.includes(k)).sort((a, b) => lv.indexOf(a[0]) - lv.indexOf(b[0])).map(x => x[1]).join(' › ') + ' › Cliente' : 'Cliente';
+  return `<div class="scroll pvsc"><table class="tbl pvt-tbl"><thead><tr><th class="l"><button data-pvs="name">${first}${sk.k === 'name' ? (sk.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>${cols.map(th).join('')}${est ? estTh() : ''}</tr></thead>
+  <tbody>${out.join('') || `<tr><td colspan="${nc}" class="empty">No hay clientes con esa búsqueda.</td></tr>`}</tbody><tfoot><tr class="pvtot"><td><b>Total</b></td>${rowCells(root, null)}${'<td></td>'.repeat(estN)}</tr></tfoot></table></div>
+  <p class="note">Tocá una fila para abrirla o cerrarla; tocá un cliente para ver su ficha. Tocá un título para ordenar. El acumulado se calcula en cada nivel (entre gerencias, entre los agentes de cada gerencia y entre los clientes de cada agente), siempre con lo filtrado.${est ? ' * Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses.' : ''} ${ik === 'res' ? `Respeta la pestaña elegida arriba (${esc(pvTabName())}) y todos los filtros.` : 'Respeta todos los filtros de arriba.'}</p>`;
 }
-function pvExport() {
-  const {root, TF, lv} = pvTree(), yA = sL(S.A), yB = sL(S.B), B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4});
-  const hd = [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Código'), B('Cliente'), B('CAS ' + yA), B('Acum. ' + yA), B('CAS ' + yB), B('Acum. ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.'), B('Frecuencia'), B('Últ. compra'), B('Próx. compra')];
-  const rows = [[{v: 'Clientes · ' + {all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab], s: 5}], [], hd];
-  const tmp = document.createElement('tr'), estTx = i => { tmp.innerHTML = S._pv.est(i); return [...tmp.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()); };
-  const walk = (node, path) => { const ac = node.kids.size ? null : pvAcc(node.leaves); if (!node.kids.size) node.leaves.forEach(x => rows.push([...path, code(D.dims[cliDim].values[x.i]) || '', clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''), N(x.ca), ac.A.has(x.i) ? P(ac.A.get(x.i)) : '', N(x.cb), ac.B.has(x.i) ? P(ac.B.get(x.i)) : '', x.cb ? P(x.ca / x.cb - 1) : x.ca ? 'nuevo' : '', M(x.fa || 0), TF ? P((x.fa || 0) / TF) : '', ...estTx(x.i)])); else [...node.kids.values()].sort((a, b) => b.ca - a.ca).forEach(k => walk(k, [...path, k.label])); };
+function pvExport(ik) {
+  const {root, TF, lv} = pvTree(ik), D0 = S._pv[ik], yA = sL(S.A), yB = sL(S.B), hasB = S.B >= 0, B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4});
+  const cart = ik !== 'res', title = cart ? 'Listado de la cartera' : 'Clientes · ' + pvTabName();
+  const hd = [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Código'), B('Cliente'), ...(cart ? [B('ABC')] : []), B('CAS ' + yA), B('Acum. ' + yA), ...(cart ? [] : [B('CAS ' + yB), B('Acum. ' + yB)]), ...(hasB ? [B('Variación CAS')] : []), B('Fact. ' + yA), B('% fact.'), ...(cart ? [B('Margen'), B('Meses')] : [B('Frecuencia'), B('Últ. compra'), B('Próx. compra')])];
+  const rows = [[{v: title, s: 5}], [], hd];
+  const tmp = document.createElement('tr'), estTx = i => { if (!D0.est) return []; tmp.innerHTML = D0.est(i); return [...tmp.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()); };
+  const walk = (node, path) => { const ac = node.kids.size ? null : pvAcc(node.leaves); if (!node.kids.size) node.leaves.slice().sort((a, b) => b.ca - a.ca).forEach(x => rows.push([...path, code(D.dims[cliDim].values[x.i]) || '', clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''), ...(cart ? [x.abc && x.abc !== '–' ? x.abc : ''] : []), N(x.ca), ac.A.has(x.i) ? P(ac.A.get(x.i)) : '', ...(cart ? [] : [N(x.cb), ac.B.has(x.i) ? P(ac.B.get(x.i)) : '']), ...(hasB ? [x.cb ? P(x.ca / x.cb - 1) : x.ca ? 'nuevo' : ''] : []), M(x.fa || 0), TF ? P((x.fa || 0) / TF) : '', ...(cart ? [x.fa > 1000 ? P(x.cc / x.fa) : '', N(x.mes || 0)] : estTx(x.i))])); else [...node.kids.values()].sort((a, b) => b.ca - a.ca).forEach(k => walk(k, [...path, k.label])); };
   walk(root, []);
-  const gRows = [[{v: 'Resumen por grupo', s: 5}], [], [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Clientes'), B('CAS ' + yA), B('Acum. ' + yA), B('CAS ' + yB), B('Acum. ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.')]];
-  const gw = (node, path) => { const kids = [...node.kids.values()].sort((a, b) => b.ca - a.ca); kids.forEach(k => { k.i = k.key; }); const ac = pvAcc(kids); kids.forEach(k => { const pp = [...path, k.label]; gRows.push([...pp, ...Array(lv.length - pp.length).fill(''), N(k.n), N(k.ca), ac.A.has(k.i) ? P(ac.A.get(k.i)) : '', N(k.cb), ac.B.has(k.i) ? P(ac.B.get(k.i)) : '', k.cb ? P(k.ca / k.cb - 1) : k.ca ? 'nuevo' : '', M(k.fa), TF ? P(k.fa / TF) : '']); gw(k, pp); }); };
+  const gRows = [[{v: 'Resumen por grupo', s: 5}], [], [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Clientes'), B('CAS ' + yA), B('Acum. ' + yA), B('CAS ' + yB), B('Acum. ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.'), B('Margen')]];
+  const gw = (node, path) => { const kids = [...node.kids.values()].sort((a, b) => b.ca - a.ca); kids.forEach(k => { k.i = k.key; }); const ac = pvAcc(kids); kids.forEach(k => { const pp = [...path, k.label]; gRows.push([...pp, ...Array(lv.length - pp.length).fill(''), N(k.n), N(k.ca), ac.A.has(k.i) ? P(ac.A.get(k.i)) : '', N(k.cb), ac.B.has(k.i) ? P(ac.B.get(k.i)) : '', k.cb ? P(k.ca / k.cb - 1) : k.ca ? 'nuevo' : '', M(k.fa), TF ? P(k.fa / TF) : '', k.fa > 1000 ? P(k.cc / k.fa) : '']); gw(k, pp); }); };
   if (lv.length) gw(root, []);
-  const blob = xlsxBlob([...(lv.length ? [{name: 'Por grupo', rows: gRows, widths: [...lv.map(() => 24), 10, 12, 11, 12, 11, 12, 16, 10]}] : []), {name: 'Clientes', rows, widths: [...lv.map(() => 22), 10, 40, 12, 11, 12, 11, 12, 16, 10, 16, 12, 22]}]);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Clientes - tabla dinámica.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  const blob = xlsxBlob([...(lv.length ? [{name: 'Por grupo', rows: gRows, widths: [...lv.map(() => 24), 10, 12, 11, 12, 11, 12, 16, 10, 10]}] : []), {name: 'Clientes', rows, widths: [...lv.map(() => 22), 10, 40, ...(cart ? [6] : []), 12, 11, 12, 11, 12, 16, 10, 16, 12, 22]}]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName((cart ? 'Listado de la cartera' : 'Clientes') + ' - tabla dinámica.xlsx'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 function issuesHtml() {
@@ -1474,6 +1503,7 @@ function xlsxBlob(sheets) {
   });
   return zipStore(files);
 }
+const safeName = f => String(f).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '');
 /* ---------- Excel con diseño (estilos, celdas combinadas, sin cuadrícula) ---------- */
 function xlsxRich(sh) {
   const x = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
@@ -1629,7 +1659,7 @@ function fichaExport() {
   put(r, 0, NC - 1, 'Las celdas de variación, peso, totales y las tarjetas de indicadores son fórmulas: hacé clic en una para ver cómo se calcula.', S0.note); r++;
   const now = new Date(); put(r, 0, NC - 1, `Generado desde el Dashboard Comercial el ${now.toLocaleDateString('es-AR')} a las ${now.toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'})}`, S0.note);
   const blob = xlsxRich({name: 'Ficha del cliente', widths: [13, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5], cells, merges, heights});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Ficha ${(cd ? cd + ' ' : '') + nm}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.xlsx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Ficha ${(cd ? cd + ' ' : '') + nm}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.xlsx'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 const popcount = v => { let k = 0; while (v) { k += v & 1; v >>= 1; } return k; };
 function drawFicha() { const svg = $('fchart'); if (!svg || !S._ficha) return; const M = S._ficha, k = S.fichaM === 'cas' ? 'int' : 'money'; const ser = [Array.from({length:12}, (x, i) => M[0][i + 1])]; if (S.B >= 0) ser.push(Array.from({length:12}, (x, i) => M[1][i + 1])); drawBarsTo(svg, ser, k); }
@@ -1704,6 +1734,12 @@ function movHtml(q) {
 }
 function listHtml(q) {
   const hasB = S.B >= 0, qq = nrm(S.cliQ || '');
+  const tog = `<div class="seg" style="margin:6px 0 4px"><button class="${S.lstView !== 'list' ? 'on' : ''}" data-lvv="pv">Tabla dinámica</button><button class="${S.lstView === 'list' ? 'on' : ''}" data-lvv="list">Lista</button></div>`;
+  if (S.lstView !== 'list') {
+    const ms = D.seasons[S.A].months;
+    (S._pv = S._pv || {}).cart = {l: q.list.map(x => ({i: x.ci, ca: x.casA || 0, cb: x.casB || 0, fa: x.fnA || 0, cc: x.ccA || 0, abc: x.abc, mes: popcount(q.BM[0][x.ci])})), TF: q.list.reduce((t, x) => t + (x.fnA || 0), 0), mc: ci => { const a = new Float64Array(12); for (let k = 0; k < 12; k++) a[k] = q.MC[(ci * 2) * 13 + k + 1] || 0; return a; }};
+    return `<div class="hd"><div><h2>Listado de la cartera</h2><p class="sub">${nf0.format(q.list.length)} clientes de la cartera. Abrí por gerencia, agente, canal o lo que necesites; tocá un cliente para ver su ficha.</p></div></div>${tog}${pvShell('cart')}`;
+  }
   let rows = q.list.slice();
   if (qq) rows = rows.filter(x => nrm(D.dims[cliDim].values[x.ci]).includes(qq));
   const key = {name: x => clean(D.dims[cliDim].values[x.ci]), fn: x => x.fnA, dfn: x => x.fnB ? x.fnA / x.fnB - 1 : (x.fnA ? 9e9 : -9e9), cas: x => x.casA, dcas: x => x.casB ? x.casA / x.casB - 1 : (x.casA ? 9e9 : -9e9), mg: x => x.fnA > 1000 ? x.ccA / x.fnA : -9e9, mes: x => popcount(q.BM[0][x.ci]), abc: x => x.rank || 9e9}[S.lsort.k];
@@ -1712,7 +1748,7 @@ function listHtml(q) {
   const show = rows.slice(0, S.lN);
   const spark = ci => { const a = Array.from({length:12}, (x, i) => q.MC[(ci * 2) * 13 + i + 1]), mx = Math.max(...a, 1); const ms = D.seasons[S.A].months; return `<svg class="mini" viewBox="0 0 60 18" preserveAspectRatio="none">${a.map((v, i) => ms.includes(i + 1) ? `<rect x="${i * 5}" y="${18 - Math.max(0, v) / mx * 18}" width="4" height="${Math.max(0, v) / mx * 18 || .5}" fill="var(--wine)"/>` : '').join('')}</svg>`; };
   const th = (k, l, cls) => `<th class="${cls || ''}"><button data-ls="${k}">${l}${S.lsort.k === k ? (S.lsort.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>`;
-  return `<div class="hd"><div><h2>Listado de la cartera</h2><p class="sub">${nf0.format(rows.length)} clientes de la cartera (los que no compraron aparecen al final). Tocá un título para ordenar y un cliente para ver su ficha.</p></div><input type="search" id="lq" class="srch" placeholder="Filtrar por nombre o código…" value="${esc(S.cliQ || '')}" autocomplete="off"></div>
+  return `<div class="hd"><div><h2>Listado de la cartera</h2><p class="sub">${nf0.format(rows.length)} clientes de la cartera (los que no compraron aparecen al final). Tocá un título para ordenar y un cliente para ver su ficha.</p></div><input type="search" id="lq" class="srch" placeholder="Filtrar por nombre o código…" value="${esc(S.cliQ || '')}" autocomplete="off"></div>${tog}
   <div class="scroll"><table class="tbl"><thead><tr><th>Gerencia</th><th>Agente de ventas</th><th>Canal</th>${th('name', 'Cliente')}${th('abc', 'ABC')}${th('cas', 'CAS', 'r')}${hasB ? th('dcas', 'Var. CAS', 'r') : ''}${th('fn', 'Facturación', 'r')}<th class="r" title="Peso del cliente sobre la facturación total">% fact.</th>${th('mg', 'Margen', 'r')}${th('mes', 'Meses', 'r')}<th>Mes a mes</th></tr></thead><tbody>
   ${(() => { TFL = q.list.reduce((t, x) => t + (x.fnA || 0), 0); return ''; })()}${show.map(x => { const d1 = delta(x.fnA, x.fnB, 'fn'), d2 = delta(x.casA, x.casB, 'cas'); return `<tr data-open="${x.ci}">${preTd(x.ci)}<td>${x.abc !== '–' ? `<span class="abcb" style="background:${ABC_COL[x.abc]}">${x.abc}</span>` : ''}</td><td class="r"><b>${fmt(x.casA, 'int')}</b></td>${hasB ? `<td class="r"><span class="d ${x.casB ? d2.c : 'up'}">${x.casB ? d2.t : x.casA ? 'nuevo' : ''}</span></td>` : ''}<td class="r">${fmt(x.fnA, 'money')}</td><td class="r">${TFL && x.fnA > 1000 ? nf1.format(x.fnA / TFL * 100) + ' %' : '—'}</td><td class="r">${x.fnA > 1000 ? fmt(x.ccA / x.fnA, 'pct') : '—'}</td><td class="r">${popcount(q.BM[0][x.ci])}</td><td>${spark(x.ci)}</td></tr>`; }).join('')}</tbody></table></div>
   ${rows.length > S.lN ? `<button class="link more" id="lMore">Ver ${Math.min(30, rows.length - S.lN)} más (quedan ${rows.length - S.lN})</button>` : ''}`;
@@ -1755,7 +1791,7 @@ $('app').addEventListener('keydown', e => {
   if (e.key === 'Escape') box.hidden = true;
 });
 document.addEventListener('click', e => { const box = $('sugg'); if (box && !box.hidden && !e.target.closest('.ac')) box.hidden = true; });
-let pvT; $('app').addEventListener('input', e => { if (e.target.id === 'pvQ') { S.pvQ = e.target.value; clearTimeout(pvT); pvT = setTimeout(() => { $('pvBox').innerHTML = pvBody(); }, 200); return; } if (e.target.id === 'cliSearch') { suggest(e.target.value); return; } if (e.target.id === 'lq') { S.cliQ = e.target.value; S.lN = 30; clearTimeout(lqT); lqT = setTimeout(() => { $('lst').innerHTML = listHtml(S._q); const el = $('lq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); } });
+let pvT; $('app').addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('pvq')) { const pk = e.target.closest('[data-pi]'); if (pk) { const ik = pk.dataset.pi; pvSt(ik).q = e.target.value; clearTimeout(pvT); pvT = setTimeout(() => pvRefresh(ik), 200); } return; } if (e.target.id === 'cliSearch') { suggest(e.target.value); return; } if (e.target.id === 'lq') { S.cliQ = e.target.value; S.lN = 30; clearTimeout(lqT); lqT = setTimeout(() => { $('lst').innerHTML = listHtml(S._q); const el = $('lq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); } });
 // ===== Hoja Familias (familias de producto) =====
 const FAM_EST = {up:['Creciendo','#178a50'], down:['En baja','#d32f2f'], flat:['Estable','#8a6d1f'], new:['Nueva','#2f6f9f'], lost:['Sin ventas este año','#7d6f73']};
 function computeFam(fdIn) {
@@ -1998,7 +2034,7 @@ function mxExport() {
   for (const f of fams.values()) { const fn = clean(D.dims[fd].values[f.v]); ln(fn, '(Total familia)', '(Todos)', f.a); for (const [a, x] of f.ag) ln(fn, '(Total familia)', clean(D.dims[ad].values[a]), x); for (const s of f.skus.values()) { const sn = clean(D.dims[sd].values[s.v]); ln(fn, sn, '(Todos)', s.a); for (const [a, x] of s.ag) ln(fn, sn, clean(D.dims[ad].values[a]), x); } }
   ln('(Total general)', '', '(Todos)', tot);
   const blob = new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `Cuadro familias ${sL(S.A).replace('/', '-')}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  a.href = URL.createObjectURL(blob); a.download = safeName(`Cuadro familias ${sL(S.A).replace('/', '-')}.csv`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 $('app').addEventListener('click', e => {
   if (S.tab !== 'fam') return; const t = e.target; if (!t.closest('#fmx')) return;
@@ -2094,10 +2130,12 @@ $('app').addEventListener('click', e => {
   const rr = t.closest('[data-rk]'); if (rr) { toggleFilter(S.rank, +rr.dataset.rk); return; }
   const mx = t.closest('[data-mix]'); if (mx) { const v = +mx.dataset.mix; if (v >= 0) { hideTip(); toggleFilter(S.mix, v); } return; }
   const pvv = t.closest('[data-pvv]'); if (pvv) { S.pvView = pvv.dataset.pvv; render(); return; }
-  if (t.closest('[data-pvx]')) { pvExport(); return; }
-  const pva = t.closest('[data-pvall]'); if (pva) { if (pva.dataset.pvall === '1') { const add = n => n.kids.forEach(k => { S.pvOpen.add(k.key); add(k); }); add(pvTree().root); } else S.pvOpen.clear(); $('pvBox').innerHTML = pvBody(); return; }
-  const pvs = t.closest('[data-pvs]'); if (pvs) { const k = pvs.dataset.pvs; S.pvSort = S.pvSort.k === k ? {k, d: -S.pvSort.d} : {k, d: k === 'name' ? 1 : -1}; $('pvBox').innerHTML = pvBody(); return; }
-  const pvg = t.closest('[data-pv]'); if (pvg) { const k = pvg.dataset.pv; S.pvOpen.has(k) ? S.pvOpen.delete(k) : S.pvOpen.add(k); $('pvBox').innerHTML = pvBody(); return; }
+  const pik = t.closest('[data-pi]'), ik = pik && pik.dataset.pi;
+  if (ik && t.closest('[data-pvx]')) { pvExport(ik); return; }
+  const pva = ik && t.closest('[data-pvall]'); if (pva) { const P = pvSt(ik); if (pva.dataset.pvall === '1') { const add = n => n.kids.forEach(k => { P.open.add(k.key); add(k); }); add(pvTree(ik).root); } else P.open.clear(); pvRefresh(ik); return; }
+  const pvs = ik && t.closest('[data-pvs]'); if (pvs) { const P = pvSt(ik), k = pvs.dataset.pvs; P.sort = P.sort.k === k ? {k, d: -P.sort.d} : {k, d: k === 'name' || k === 'abc' ? 1 : -1}; pvRefresh(ik); return; }
+  const pvg = ik && t.closest('[data-pv]'); if (pvg) { const P = pvSt(ik), k = pvg.dataset.pv; P.open.has(k) ? P.open.delete(k) : P.open.add(k); pvRefresh(ik); return; }
+  const lvv = t.closest('[data-lvv]'); if (lvv) { S.lstView = lvv.dataset.lvv; render(); return; }
   const ct = t.closest('[data-cli]'); if (ct) { S.cliTab = ct.dataset.cli; render(); return; }
   const cl = t.closest('[data-cl]'); if (cl) { openFicha(+cl.dataset.cl); return; }
   const op = t.closest('[data-open]'); if (op) { openFicha(+op.dataset.open); return; }
@@ -2111,7 +2149,7 @@ $('app').addEventListener('click', e => {
   const tb = t.closest('[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
   const dot = t.closest('circle[data-ci]'); if (dot) { openFicha(+dot.dataset.ci); return; }
 });
-$('app').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pvl != null) { const n = +e.target.dataset.pvl, v = e.target.value; S.pvLv[n] = v; if (!v) for (let j = n + 1; j < 3; j++) S.pvLv[j] = ''; S.pvLv = S.pvLv.map((x, j) => x && S.pvLv.indexOf(x) < j ? '' : x); S.pvOpen.clear(); render(); return; } if (e.target.id === 'mixSel') { S.mix = +e.target.value; render(); } if (e.target.id === 'heatMet') { S.heatMetric = e.target.value; render(); } if (e.target.id === 'heatSel') { S.heat = +e.target.value; S.heatAll = false; render(); } });
+$('app').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pvl != null) { const pk = e.target.closest('[data-pi]'); if (pk) { const P = pvSt(pk.dataset.pi), n = +e.target.dataset.pvl, v = e.target.value; P.lv[n] = v; if (!v) for (let j = n + 1; j < 3; j++) P.lv[j] = ''; P.lv = P.lv.map((x, j) => x && P.lv.indexOf(x) < j ? '' : x); P.open.clear(); render(); } return; } if (e.target.id === 'mixSel') { S.mix = +e.target.value; render(); } if (e.target.id === 'heatMet') { S.heatMetric = e.target.value; render(); } if (e.target.id === 'heatSel') { S.heat = +e.target.value; S.heatAll = false; render(); } });
 $('app').addEventListener('pointermove', e => {
   const dot = e.target.closest('circle[data-ci]');
   if (dot && S._sc) { const p = S._sc.get(+dot.dataset.ci); if (p) showTip(e, `<b>${esc(clean(D.dims[cliDim].values[p.ci]))}</b><div class="r"><span>${esc(sL(S.A))}</span><span>${fmt(p.fnA, 'money')}</span></div><div class="r"><span>${esc(sL(S.B))}</span><span>${fmt(p.fnB, 'money')}</span></div><div class="r"><span>Variación</span><span>${delta(p.fnA, p.fnB, 'fn').t}</span></div><div class="r"><span>Clase</span><span>${p.abc}</span></div><div style="opacity:.7;margin-top:4px">Clic para ver su ficha</div>`); return; }
@@ -2408,7 +2446,7 @@ $('expBtn').addEventListener('click', () => {
       const mark = '<script id="parser' + '-src">';
       const html = INITIAL_HTML.replace(mark, '<script type="application/json" id="snap">' + data + '</' + 'script>\n' + mark);
       const d = new Date(), name = `Dashboard Comercial ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}.html`;
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], {type:'text/html'})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], {type:'text/html'})); a.download = safeName(name); document.body.appendChild(a); a.click(); a.remove();
       btn.textContent = 'Listo: revisá Descargas';
     } catch (e) { btn.textContent = 'No se pudo exportar'; }
     setTimeout(() => { btn.disabled = false; btn.textContent = 'Exportar para compartir'; }, 3500);
