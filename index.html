@@ -366,6 +366,25 @@ svg text.ql.dn{fill:var(--down)}
 @media(max-width:960px){.grid3{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.abcs{grid-template-columns:minmax(0,1fr)}.mtabs button{flex:1}}
 .pvbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}.pvbar select{padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;font:inherit}.pvbar input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit}.pvsc{max-height:620px}.pvg{cursor:pointer}.pvg:hover td{background:#faf3f5}.pvd0 td{background:#f7eef1}.pvd1 td{background:#fbf7f8}.pvt{display:inline-block;width:12px;color:var(--wine)}.pvl{cursor:pointer}.pvl:hover td{background:#fdf9fa}.pvtot td{border-top:2px solid var(--wine);background:#f3e8eb;font-weight:600;position:sticky;bottom:0}
+
+#buyDlg .bbox{padding:0;overflow:auto;border:3px solid #C8102E;box-shadow:0 30px 80px rgba(120,0,20,.45)}
+#buyDlg.open .bbox{animation:bpop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bpop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.bban{display:flex;gap:18px;align-items:center;padding:22px 26px;background:linear-gradient(120deg,#7A0F2E 0%,#C8102E 60%,#E8452C 100%);color:#fff}
+.bbell{font-size:54px;line-height:1;animation:bring 1.4s ease-in-out infinite;transform-origin:50% 8%}
+@keyframes bring{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-14deg)}30%{transform:rotate(10deg)}40%{transform:rotate(-6deg)}}
+.bban .bk{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.bban .bt{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:4px 0}
+.bban .bt b{background:#fff;color:#C8102E;border-radius:10px;padding:0 10px}
+.bban .bs{font-size:14px;opacity:.9}
+.btiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 22px 6px}
+.btile{display:grid;gap:2px;text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 16px;cursor:pointer;font:inherit;color:inherit}
+.btile .bl{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.btile .bn{font-size:34px;font-weight:800;color:#1E7B4C;line-height:1.1}.btile .bc{font-size:13px;color:var(--mute)}
+.btile.late .bn{color:#C8102E}.btile.on{border-color:#C8102E;background:#FFF5F6;box-shadow:0 0 0 3px rgba(200,16,46,.15)}
+#buyDlg .pvbar{padding:6px 22px 0;margin:8px 0}#buyDlg .scroll{margin:0 22px}
+#buyBtn{background:#C8102E;color:#fff;border-color:#C8102E;font-weight:700;animation:bpulse 1.8s ease-in-out infinite}
+@keyframes bpulse{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.6)}50%{box-shadow:0 0 0 8px rgba(200,16,46,0)}}
+@media(max-width:700px){.btiles{grid-template-columns:1fr}.bban .bt{font-size:22px}.bbell{font-size:40px}}
 </style>
 </head>
 <body>
@@ -411,7 +430,7 @@ svg text.ql.dn{fill:var(--down)}
   <div class="steps" id="encMsg"></div>
   <div class="acts" style="flex-wrap:wrap"><button class="btn" id="encClose">Cerrar</button><button class="btn" id="pubOff" hidden="">Desconectar</button><button class="btn solid" id="encGo">Conectar y publicar</button></div>
 </div></div>
-<div class="dlg" id="buyDlg"><div class="box" style="max-width:1200px"></div></div>
+<div class="dlg" id="buyDlg"><div class="box bbox" style="max-width:1200px"></div></div>
 <div class="dlg" id="dlg"><div class="box">
   <h3>Cargar Excel actualizado</h3>
   <p class="note">Guardá el archivo en Excel después de pegar la bajada de SAP, así quedan registrados los resultados de las fórmulas. Se leen todas las hojas que se llamen “BD” más la temporada (BD 2526, BD 2627, BD 2728…).</p>
@@ -2422,12 +2441,13 @@ function buyAlertHtml() {
   const ges = [...new Set([...L.due, ...L.late].map(x => x.ge).filter(Boolean))].sort(), ags = [...new Set([...L.due, ...L.late].filter(x => !st.ge || x.ge === st.ge).map(x => x.ag).filter(Boolean))].sort();
   const q = nrm(st.q || ''), rows = all.filter(x => (!st.ge || x.ge === st.ge) && (!st.ag || x.ag === st.ag) && (!q || nrm(D.dims[cliDim].values[x.i]).includes(q)));
   S._buyRows = rows;
-  return `<div class="hd" style="margin-bottom:6px"><div><h3>🔔 Clientes que deberían comprar en ${esc(L.mes)}</h3><p class="sub">Según cada cuántos meses compró cada cliente en los últimos 12 meses, y que todavía no compró este mes. Tocá un cliente para ver su ficha.</p></div></div>
-  <div class="tabs"><button class="${st.tab === 'due' ? 'on' : ''}" data-bt="due">Le toca este mes · ${L.due.length}</button><button class="${st.tab === 'late' ? 'on' : ''}" data-bt="late">Atrasados (le tocaba en los últimos 2 meses) · ${L.late.length}</button></div>
+  const casD = L.due.reduce((t, x) => t + x.avg, 0), casL = L.late.reduce((t, x) => t + x.avg, 0);
+  return `<div class="bban"><div class="bbell">🔔</div><div class="btx"><div class="bk">¡Atención! · Alerta de compras</div><div class="bt"><b>${nf0.format(L.due.length)} clientes</b> deberían comprar en ${esc(L.mes)}</div><div class="bs">Según cada cuántos meses compra cada cliente, y que todavía no compraron este mes. Tocá un cliente para ver su ficha.</div></div></div>
+  <div class="btiles"><button class="btile ${st.tab === 'due' ? 'on' : ''}" data-bt="due"><span class="bl">Le toca este mes</span><span class="bn">${nf0.format(L.due.length)}</span><span class="bc">${fmt(casD, 'int')} CAS esperados</span></button><button class="btile late ${st.tab === 'late' ? 'on' : ''}" data-bt="late"><span class="bl">Atrasados · le tocaba en los últimos 2 meses</span><span class="bn">${nf0.format(L.late.length)}</span><span class="bc">${fmt(casL, 'int')} CAS sin comprar</span></button></div>
   <div class="pvbar"><select data-bf="ge"><option value="">Todas las gerencias</option>${ges.map(g => `<option${st.ge === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><select data-bf="ag"><option value="">Todos los agentes</option>${ags.map(g => `<option${st.ag === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><input class="bq" type="search" placeholder="Buscar cliente…" value="${esc(st.q)}" autocomplete="off"><button class="btn" data-bx="1">Descargar Excel</button></div>
   <div class="scroll" style="max-height:52vh"><table class="tbl"><thead><tr><th><button>Cliente</button></th><th><button>Gerencia</button></th><th><button>Agente de ventas</button></th><th><button>Frecuencia</button></th><th class="r"><button>Últ. compra</button></th><th class="r"><button>${st.tab === 'due' ? 'Le toca' : 'Le tocaba'}</button></th><th class="r"><button title="CAS promedio de cada compra en los últimos 12 meses">CAS por compra</button></th></tr></thead><tbody>
   ${rows.map(x => `<tr data-bo="${x.i}" style="cursor:pointer"><td><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''))}</td><td>${esc(x.ge)}</td><td>${esc(x.ag)}</td><td><span class="fq">${L.freq(x.g)}</span></td><td class="r">${esc(L.mlab(x.last))}</td><td class="r"><span class="d ${st.tab === 'due' ? 'up' : 'down'}">${esc(L.mlab(x.next))}</span></td><td class="r"><b>${fmt(x.avg, 'int')}</b></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay clientes con estos filtros.</td></tr>'}</tbody></table></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap"><label class="flat" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="buyOff"> No mostrar más hoy</label><span class="flat">${nf0.format(rows.length)} clientes · ${fmt(rows.reduce((s, x) => s + x.avg, 0), 'int')} CAS esperados</span><button class="btn pri" data-bc="1">Cerrar</button></div>`;
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;padding:0 22px 18px"><label class="flat" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="buyOff"> No mostrar más hoy</label><span class="flat">${nf0.format(rows.length)} clientes · ${fmt(rows.reduce((s, x) => s + x.avg, 0), 'int')} CAS esperados</span><button class="btn pri" data-bc="1">Cerrar</button></div>`;
 }
 function openBuyAlert() { S._buy = buyList(); const d = $('buyDlg'); if (!S._buy || !d) return; d.querySelector('.box').innerHTML = buyAlertHtml(); d.classList.add('open'); }
 function buyAlertInit() {
