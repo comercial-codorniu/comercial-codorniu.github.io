@@ -385,6 +385,7 @@ svg text.ql.dn{fill:var(--down)}
 #buyBtn{background:#C8102E;color:#fff;border-color:#C8102E;font-weight:700;animation:bpulse 1.8s ease-in-out infinite}
 @keyframes bpulse{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.6)}50%{box-shadow:0 0 0 8px rgba(200,16,46,0)}}
 @media(max-width:700px){.btiles{grid-template-columns:1fr}.bban .bt{font-size:22px}.bbell{font-size:40px}}
+.ftree .frow td{background:#F7EEF1;border-top:1px solid #E8DADF}.ftree .frow:hover td{background:#F3E3E8}.ftree .fsku:hover td{background:#FDF9FA}.ftree .fgo{font-size:12px;margin-left:6px;opacity:.75}.ftree td.nm{max-width:none;white-space:normal;overflow:visible;min-width:260px}.ftree .fgo:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -1927,19 +1928,36 @@ function famHeatHtml(q) {
   return `<h2>Variación interanual por familia</h2><p class="sub">CAS de ${esc(sL(S.A))} contra ${esc(sL(S.B))}, mes por mes. Verde creció, rojo cayó. Pasá el mouse para ver los valores; clic en una familia para ver su ficha.</p>
   <div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(m => `<th>${MES[m - 1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${L.map(x => `<tr><th data-fam="${x.v}" style="cursor:pointer">${esc(x.name)}</th>${cols.map(m => cell(g(x.v, 0, m), g(x.v, 1, m), `data-fh="${esc(x.name)}" data-mo="${m}"`)).join('')}${cell(x.casA, x.casB, `data-fh="${esc(x.name)}" data-mo="0"`)}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${cols.map(m => cell(tot(0, m), tot(1, m), `data-fh="Total" data-mo="${m}"`)).join('')}${cell(q.list.reduce((s, x) => s + x.casA, 0), q.list.reduce((s, x) => s + x.casB, 0), 'data-fh="Total" data-mo="0"')}</tr></tfoot></table></div>`;
 }
+function famSkuMap() {
+  if (D._skuFam) return D._skuFam; const fd = dimOf('familia'), sk = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'); if (fd < 0 || sk < 0) return null;
+  const m = new Int32Array(D.dims[sk].values.length).fill(-1), c = D.cols; for (let i = 0; i < c.s.length; i++) { const k = c.d[sk][i]; if (m[k] < 0) m[k] = c.d[fd][i]; }
+  return (D._skuFam = m);
+}
 function famListHtml(q) {
-  const hasB = q.hasB, qn = nrm(S.famQ || ''), sk = S.famSort;
-  let L = q.list.filter(x => !qn || nrm(x.name).includes(qn));
+  const hasB = q.hasB, qn = nrm(S.famQ || ''), sk = S.famSort, open = S.famOpen || (S.famOpen = new Set());
+  const SM = famSkuMap(), skd = q.skd, SQ = skd >= 0 && SM ? (S._fsq && S._fsq.ver === S._fqv ? S._fsq : (S._fsq = Object.assign(computeFam(skd) || {list: []}, {ver: S._fqv}))) : null;
+  const kids = new Map(); if (SQ) for (const x of SQ.list) { const f = SM[x.v]; if (f < 0) continue; if (!kids.has(f)) kids.set(f, []); kids.get(f).push(x); }
+  const skuHit = v => qn && (kids.get(v) || []).some(x => nrm(x.name).includes(qn));
+  let L = q.list.filter(x => !qn || nrm(x.name).includes(qn) || skuHit(x.v));
   if (S.famEst) L = L.filter(x => x.est === S.famEst);
   const gv = (x, k) => k === 'name' ? x.name : k === 'var' ? (x.casB ? (x.casA - x.casB) / Math.abs(x.casB) : (x.casA > 0 ? Infinity : -Infinity)) : x[k];
-  L.sort((a, b) => { const p = gv(a, sk.k), r = gv(b, sk.k); if (typeof p === 'string') return sk.d * p.localeCompare(r); const pa = isFinite(p) ? p : (p > 0 ? 1e30 : -1e30), rb = isFinite(r) ? r : (r > 0 ? 1e30 : -1e30); return sk.d * (pa - rb); });
+  const cmp = (a, b) => { const p = gv(a, sk.k), r = gv(b, sk.k); if (typeof p === 'string') return sk.d * p.localeCompare(r); const pa = isFinite(p) ? p : (p > 0 ? 1e30 : -1e30), rb = isFinite(r) ? r : (r > 0 ? 1e30 : -1e30); return sk.d * (pa - rb) || (b.casA - a.casA); };
+  L.sort(cmp);
   const th = (k, l, r = true) => `<th class="${r ? 'r' : ''}"><button data-fs="${k}">${l}${sk.k === k ? (sk.d > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
   const pc = v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—';
   const estBtns = [['', 'Todas'], ...Object.entries(FAM_EST).map(([k, v]) => [k, v[0]])].map(([k, l]) => { const n = k ? q.list.filter(x => x.est === k).length : q.list.length; return `<button class="${(S.famEst || '') === k ? 'on' : ''}" data-fe="${k}">${esc(l)} · ${nf0.format(n)}</button>`; }).join('');
-  return `<div class="hd"><div><h2>Listado de familias</h2><p class="sub">Tocá los títulos para ordenar. Clic en una familia para abrir su ficha. "% de compradores" = clientes que compraron la familia sobre los ${nf0.format(q.totCli[0])} clientes compradores de ${esc(sL(S.A))}.</p></div><input type="search" id="famQ" class="srch" placeholder="Buscar familia…" value="${esc(S.famQ || '')}" autocomplete="off"></div>
+  const cells = (x, totC, isSku, acA, acB) => { const d = delta(x.casA, hasB ? x.casB : null, 'cas'), e = FAM_EST[x.est];
+    return `<td class="r"><b>${x.casA ? fmt(x.casA, 'int') : '—'}</b></td><td class="r">${pc(acA)}</td>${hasB ? `<td class="r">${x.casB ? fmt(x.casB, 'int') : '—'}</td><td class="r">${pc(acB)}</td><td class="r"><span class="d ${d.c}">${!x.casB && x.casA > 0 ? (x.est === 'new' ? (isSku ? 'nuevo' : 'nueva') : '—') : d.t}</span></td>` : ''}<td class="r">${fmt(x.fnA, 'money')}</td><td class="r">${fmt(x.mbA, 'money')}</td><td class="r">${pc(x.mgA)}</td><td class="r">${isFinite(x.ppcA) ? fmt(x.ppcA, 'money') : '—'}</td><td class="r">${nf0.format(x.cliA)}</td><td class="r" title="${nf0.format(x.cliA)} de ${nf0.format(totC)} clientes compradores">${pc(x.penA)}</td><td class="r">${isSku ? '' : nf0.format(x.skuA)}</td><td><span class="stb" style="background:${e[1]};margin:0;font-size:11px;padding:2px 9px">${e[0]}</span></td>`; };
+  const accIn = (arr, k) => { const P = arr.filter(x => x[k] > 0).sort((a, b) => b[k] - a[k]), t = P.reduce((s2, x) => s2 + x[k], 0); let a = 0; const m = new Map(); P.forEach(x => { a += x[k]; m.set(x.v, t ? a / t : NaN); }); return m; };
+  const rows = L.map(x => { const ks = kids.get(x.v) || [], op = open.has(x.v) || (qn && skuHit(x.v));
+    let h = `<tr class="frow ${x.v === S.fam ? 'sel' : ''}" data-fo="${x.v}" style="cursor:pointer"><td class="nm"><span class="pvt">${ks.length ? (op ? '▾' : '▸') : ''}</span> <b>${esc(x.name)}</b> <button class="link fgo" data-fam="${x.v}" title="Abrir la ficha de la familia">ficha ›</button></td>${cells(x, q.totCli[0], false, x.acumA, x.acumB)}</tr>`;
+    if (op && ks.length) { const kl = ks.filter(y => !qn || nrm(y.name).includes(qn) || nrm(x.name).includes(qn)).sort(cmp), aA = accIn(ks, 'casA'), aB = accIn(ks, 'casB');
+      h += kl.map(y => `<tr class="fsku" data-fsku="${y.v}" style="cursor:pointer" title="Clic para ver la ficha del SKU"><td class="nm" style="padding-left:34px">${esc(y.name)}</td>${cells(y, SQ.totCli[0], true, aA.get(y.v), aB.get(y.v))}</tr>`).join(''); }
+    return h; }).join('');
+  return `<div class="hd"><div><h2>Listado de familias</h2><p class="sub">Tocá una familia para ver sus SKU; "ficha ›" abre la ficha de la familia y tocando un SKU se abre la ficha del SKU. Tocá los títulos para ordenar. En los SKU, el acumulado es dentro de su familia. "% de compradores" = clientes que compraron sobre los ${nf0.format(q.totCli[0])} clientes compradores de ${esc(sL(S.A))}.</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-fopen="1">Abrir todo</button><button class="btn" data-fopen="0">Cerrar todo</button><input type="search" id="famQ" class="srch" placeholder="Buscar familia o SKU…" value="${esc(S.famQ || '')}" autocomplete="off"></div></div>
   <div class="tabs">${estBtns}</div>
-  <div class="scroll cmp"><table class="tbl"><thead><tr>${th('name', 'Familia', false)}${th('casA', 'CAS ' + esc(sL(S.A)))}${th('acumA', 'Acum. ' + esc(sL(S.A)))}${hasB ? th('casB', 'CAS ' + esc(sL(S.B))) + th('acumB', 'Acum. ' + esc(sL(S.B))) + th('var', 'Variación CAS') : ''}${th('fnA', 'Fact. ' + esc(sL(S.A)))}${th('mbA', 'Margen')}${th('mgA', 'Margen %')}${th('ppcA', 'Precio x CAS')}${th('cliA', 'Clientes')}${th('penA', '% de compradores')}${th('skuA', 'SKU')}<th><button>Estado</button></th></tr></thead><tbody>
-  ${L.map(x => { const d = delta(x.casA, hasB ? x.casB : null, 'cas'), e = FAM_EST[x.est]; return `<tr data-fam="${x.v}" class="${x.v === S.fam ? 'sel' : ''}" style="cursor:pointer"><td class="nm">${esc(x.name)}</td><td class="r"><b>${x.casA ? fmt(x.casA, 'int') : '—'}</b></td><td class="r">${pc(x.acumA)}</td>${hasB ? `<td class="r">${x.casB ? fmt(x.casB, 'int') : '—'}</td><td class="r">${pc(x.acumB)}</td><td class="r"><span class="d ${d.c}">${!x.casB && x.casA > 0 ? (x.est === 'new' ? 'nueva' : '—') : d.t}</span></td>` : ''}<td class="r">${fmt(x.fnA, 'money')}</td><td class="r">${fmt(x.mbA, 'money')}</td><td class="r">${pc(x.mgA)}</td><td class="r">${isFinite(x.ppcA) ? fmt(x.ppcA, 'money') : '—'}</td><td class="r">${nf0.format(x.cliA)}</td><td class="r" title="${nf0.format(x.cliA)} de ${nf0.format(q.totCli[0])} clientes compradores">${pc(x.penA)}</td><td class="r">${nf0.format(x.skuA)}</td><td><span class="stb" style="background:${e[1]};margin:0;font-size:11px;padding:2px 9px">${e[0]}</span></td></tr>`; }).join('')}</tbody></table></div>
+  <div class="scroll cmp"><table class="tbl ftree"><thead><tr>${th('name', 'Familia › SKU', false)}${th('casA', 'CAS ' + esc(sL(S.A)))}${th('acumA', 'Acum. ' + esc(sL(S.A)))}${hasB ? th('casB', 'CAS ' + esc(sL(S.B))) + th('acumB', 'Acum. ' + esc(sL(S.B))) + th('var', 'Variación CAS') : ''}${th('fnA', 'Fact. ' + esc(sL(S.A)))}${th('mbA', 'Margen')}${th('mgA', 'Margen %')}${th('ppcA', 'Precio x CAS')}${th('cliA', 'Clientes')}${th('penA', '% de compradores')}${th('skuA', 'SKU')}<th><button>Estado</button></th></tr></thead><tbody>
+  ${rows}</tbody></table></div>
   ${L.length ? '' : '<p class="empty">No hay familias con esa búsqueda.</p>'}`;
 }
 function renderFam() {
@@ -1962,7 +1980,7 @@ function renderFam() {
   const fdq = S.fdim === 'familia' ? q : computeFam(S.fdim === 'sku' ? q.skd : dimOf(S.fdim)); $('fficha').innerHTML = famFichaHtml(fdq || q); drawFamChart();
   $('fshare').innerHTML = famShareHtml(q);
   $('fheat').innerHTML = famHeatHtml(q);
-  $('flst').innerHTML = famListHtml(q);
+  S._fqv = (S._fqv || 0) + 1; $('flst').innerHTML = famListHtml(q);
   mxRender();
 }
 function drawFamChart() { const svg = $('famChart'); if (!svg || !S._famMon) return; drawBarsTo(svg, S.B >= 0 ? S._famMon : [S._famMon[0]], S.famM === 'fn' ? 'money' : 'int'); }
@@ -1974,6 +1992,9 @@ $('app').addEventListener('click', e => {
   const fs = t.closest('[data-fs]'); if (fs) { const k = fs.dataset.fs; S.famSort = {k, d: S.famSort.k === k ? -S.famSort.d : (k === 'name' ? 1 : -1)}; $('flst').innerHTML = famListHtml(S._fq); return; }
   const fe = t.closest('[data-fe]'); if (fe) { S.famEst = fe.dataset.fe; $('flst').innerHTML = famListHtml(S._fq); return; }
   const fa = t.closest('[data-fam]'); if (fa) { openFam(+fa.dataset.fam); return; }
+  const fsk = t.closest('[data-fsku]'); if (fsk) { const v = +fsk.dataset.fsku; S.fdim = 'sku'; S.fsel.sku = v; render(); const f = $('fficha'); if (f) f.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+  const fo = t.closest('[data-fo]'); if (fo) { const v = +fo.dataset.fo, o = S.famOpen || (S.famOpen = new Set()); o.has(v) ? o.delete(v) : o.add(v); $('flst').innerHTML = famListHtml(S._fq); return; }
+  const fop = t.closest('[data-fopen]'); if (fop) { S.famOpen = new Set(fop.dataset.fopen === '1' ? S._fq.list.map(x => x.v) : []); $('flst').innerHTML = famListHtml(S._fq); return; }
 });
 $('app').addEventListener('change', e => { if (e.target.id === 'famSel') { S.fsel[S.fdim] = +e.target.value; if (S.fdim === 'familia') S.fam = +e.target.value; render(); } });
 let fqT = null;
