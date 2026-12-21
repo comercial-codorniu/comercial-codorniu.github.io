@@ -341,7 +341,7 @@ h4{margin:0 0 2px;font-size:16px;font-family:"Inter Tight",Inter,sans-serif}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
 .sl{display:grid;gap:2px;margin-top:6px}
 .si{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:13px;padding:5px 4px;border-bottom:1px solid var(--line)}
-.si .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si4{grid-template-columns:minmax(0,1fr) auto auto auto}.sih{font-size:11px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.02em}.sih .val{font-weight:700}.si .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .si .val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .abcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .abcbox{border-left:4px solid;background:var(--panel);border-radius:8px;padding:10px 12px;display:grid;gap:1px;font-size:14px}
@@ -1245,7 +1245,7 @@ const pvAcc = leaves => { const mk = k => { const P = leaves.filter(x => x[k] > 
 const pvVal = (n, k) => k === 'name' ? n.label : k === 'n' ? n.n : k === 'dv' ? (n.cb ? n.ca / n.cb - 1 : n.ca ? 9e9 : -9e9) : k === 'mg' ? (n.fa > 1000 ? n.cc / n.fa : -9e9) : k === 'abc' ? ({A: 1, B: 2, C: 3}[n.abc] || 9) : k === 'mes' ? (n.mes || 0) : n[k];
 // columnas de cada tabla
 function pvCols(ik) {
-  const D0 = S._pv[ik], TF = D0.TF, yA = esc(sL(S.A)), yB = esc(sL(S.B)), hasB = S.B >= 0, E = '<td></td>';
+  const D0 = S._pv[ik], TF = D0.TF, yA = esc(sL(S.A)), yB = S.B >= 0 ? esc(sL(S.B)) : "", hasB = S.B >= 0, E = '<td></td>';
   const vcell = n => { const d = delta(n.ca, n.cb, 'cas'), diff = n.ca - n.cb; return `<td class="r">${!n.ca && !n.cb ? '—' : !n.cb ? '<span class="d up">nuevo</span>' : `<span class="flat">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 'int')}</span> <span class="d ${d.c}">${d.t}</span>`}</td>`; };
   const c = {
     n: {h: 'Clientes', s: 'n', g: n => `<td class="r">${nf0.format(n.n)}</td>`, l: () => E},
@@ -1487,7 +1487,7 @@ function fichaHtml(q) {
   <div class="grid2"><div><div class="hd"><h4>Evolución mensual</h4></div><p class="sub">CAS · <i class="sw" style="background:var(--wine)"></i>${esc(sL(S.A))}${hasB ? ` <i class="sw" style="background:var(--prev)"></i>${esc(sL(S.B))}` : ''}</p><div class="fig" style="height:260px"><svg id="fchart"></svg></div>${mrow(0, sL(S.A))}${hasB ? mrow(1, sL(S.B)) : ''}</div>
   <div><h4>Qué compra, por familia</h4><p class="sub">CAS · la raya marca ${hasB ? esc(sL(S.B)) : ''}</p><div class="rk">${famRows.length ? famRows.map(x => { const d = delta(x.a, hasB ? x.b : null, 'cas'); return `<div class="rr" style="cursor:default"><span class="n"></span><span class="nm">${esc(clean(D.dims[fam].values[x.v]))}</span><span class="trk"><b style="width:${x.a / fmax * 100}%"></b>${hasB ? `<s style="left:calc(${x.b / fmax * 100}% - 1px)"></s>` : ''}</span><span class="val">${fmt(x.a, 'int')}</span><span class="d ${d.c}">${d.t}</span></div>`; }).join('') : '<p class="empty">Sin compras con estos filtros</p>'}</div></div></div>
   <div class="grid3">
-   <div><h4>SKU que compra</h4><div class="sl">${cur.slice(0, S.fxAll && S.fxAll.cur ? 1e9 : 10).map(x => { const d = delta(x.a, hasB ? x.b : null, 'cas'); return `<div class="si"><span class="nm">${esc(clean(D.dims[sku].values[x.v]))}</span><span class="val">${fmt(x.a, 'int')} CAS</span><span class="d ${d.c}">${d.t}</span></div>`; }).join('') || '<p class="empty">—</p>'}</div>${more('cur', cur.length)}</div>
+   <div><h4>SKU que compra</h4><div class="sl">${cur.length ? `<div class="si ${hasB ? 'si4' : ''} sih"><span class="nm">SKU</span><span class="val">${esc(sL(S.A))}</span>${hasB ? `<span class="val">${esc(sL(S.B))}</span>` : ''}<span class="val">${hasB ? 'Var.' : ''}</span></div>` : ''}${cur.slice(0, S.fxAll && S.fxAll.cur ? 1e9 : 10).map(x => { const d = delta(x.a, hasB ? x.b : null, 'cas'); return `<div class="si ${hasB ? 'si4' : ''}"><span class="nm" title="${esc(clean(D.dims[sku].values[x.v]))}">${esc(clean(D.dims[sku].values[x.v]))}</span><span class="val">${fmt(x.a, 'int')} CAS</span>${hasB ? `<span class="val flat" style="font-weight:500">${x.b ? fmt(x.b, 'int') + ' CAS' : '—'}</span>` : ''}<span class="d ${d.c}">${d.t}</span></div>`; }).join('') || '<p class="empty">—</p>'}</div>${more('cur', cur.length)}</div>
    <div><h4>Dejó de comprar</h4><div class="sl">${hasB ? (lost.slice(0, S.fxAll && S.fxAll.lost ? 1e9 : 10).map(x => `<div class="si"><span class="nm">${esc(clean(D.dims[sku].values[x.v]))}</span><span class="val">${fmt(x.b, 'int')} CAS</span><span class="d down">en ${esc(sL(S.B))}</span></div>`).join('') || '<p class="empty">No dejó de comprar ningún SKU</p>') : '<p class="empty">Elegí una temporada para comparar</p>'}</div>${hasB ? more('lost', lost.length) : ''}</div>
    <div><h4>Empezó a comprar</h4><div class="sl">${hasB ? (nw.slice(0, S.fxAll && S.fxAll.nw ? 1e9 : 10).map(x => `<div class="si"><span class="nm">${esc(clean(D.dims[sku].values[x.v]))}</span><span class="val">${fmt(x.a, 'int')} CAS</span><span class="d up">nuevo</span></div>`).join('') || '<p class="empty">No sumó SKU nuevos</p>') : '<p class="empty">Elegí una temporada para comparar</p>'}</div>${hasB ? more('nw', nw.length) : ''}</div>
   </div>`;
@@ -2123,31 +2123,31 @@ $('app').addEventListener('click', e => {
 });
 $('app').addEventListener('change', e => { if (e.target.id === 'mxColSel') { S.mxCol = +e.target.value; S.mx.ag.clear(); if (S.mxSort.col != null) S.mxSort.col = null; mxRender(); return; } const cb = e.target.closest('[data-mxv]'); if (!cb) return; const set = S.mx[cb.dataset.mxv], v = +cb.value; cb.checked ? set.add(v) : set.delete(v); if (cb.dataset.mxv === 'fam') [...S.mx.fam].length; mxRender(); });
 $('app').addEventListener('input', e => { if (e.target.dataset && e.target.dataset.mxq) mxFilterList(e.target); });
-// ===== Cuadro de doble entrada · Clientes por SKU =====
-const CSM = {cas:{l:'CAS', f:v => nf0.format(v)}, fn:{l:'Facturación', f:v => '$ ' + fmtS(v, 'money')}, mb:{l:'Margen', f:v => '$ ' + fmtS(v, 'money')}};
-function csSt() { return S.cs || (S.cs = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set(), m:'cas', open:new Set(), sort:{k:'tot', d:-1}, nR:50, nC:20, q:''}); }
+// ===== Cuadro de doble entrada · Clientes por familia (descuento promedio) =====
+function csSt() { return S.cs || (S.cs = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set(), open:new Set(), sort:{k:'cas', d:-1}, nR:50, q:''}); }
+const csNew = () => [0, 0, 0]; // venta bruta, descuentos, CAS
+const csDto = a => a && a[0] ? Math.abs(a[1]) / Math.abs(a[0]) : NaN;
 function csCompute() {
   const fd = dimOf('familia'), sd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'), ad = dimOf('ag de ventas'), gd = dimOf('gerencia');
-  if (sd < 0 || cliDim < 0) return null;
-  const P = csSt(), c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths(), mi = P.m === 'cas' ? 0 : 1;
-  const cl = new Map(), skT = new Map(), opt = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set()}, tot = [0, 0, 0];
+  if (fd < 0 || cliDim < 0) return null;
+  const P = csSt(), c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths();
+  const cl = new Map(), fT = new Map(), opt = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set()}, tot = csNew();
+  const add = (a, i) => { a[0] += X[1][i]; a[1] += X[2][i]; a[2] += X[0][i]; };
+  const g = (m, k) => { let a = m.get(k); if (!a) { a = csNew(); m.set(k, a); } return a; };
   rows: for (let i = 0; i < n; i++) {
     if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
     for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
-    const fv = fd >= 0 ? c.d[fd][i] : -1, sv = c.d[sd][i], av = ad >= 0 ? c.d[ad][i] : -1, gv = gd >= 0 ? c.d[gd][i] : -1, ci = c.d[cliDim][i];
+    const fv = c.d[fd][i], sv = sd >= 0 ? c.d[sd][i] : -1, av = ad >= 0 ? c.d[ad][i] : -1, gv = gd >= 0 ? c.d[gd][i] : -1, ci = c.d[cliDim][i];
     if (gd >= 0) opt.ger.add(gv); if (P.ger.size && !P.ger.has(gv)) continue;
     if (ad >= 0) opt.ag.add(av); if (P.ag.size && !P.ag.has(av)) continue;
     opt.cli.add(ci); if (P.cli.size && !P.cli.has(ci)) continue;
-    if (fd >= 0) opt.fam.add(fv); if (P.fam.size && !P.fam.has(fv)) continue;
-    opt.sku.add(sv); if (P.sku.size && !P.sku.has(sv)) continue;
-    const v = [X[0][i], X[3][i], X[3][i] - X[4][i]];
-    let o = cl.get(ci); if (!o) { o = {v: ci, t: [0, 0, 0], sk: new Map(), ag: av, mo: new Map()}; cl.set(ci, o); }
-    let mo = o.mo.get(c.m[i]); if (!mo) { mo = {t: 0, sk: new Map()}; o.mo.set(c.m[i], mo); } mo.t += v[0]; mo.sk.set(sv, (mo.sk.get(sv) || 0) + v[0]);
-    let a = o.sk.get(sv); if (!a) { a = [0, 0, 0]; o.sk.set(sv, a); }
-    let b = skT.get(sv); if (!b) { b = [0, 0, 0]; skT.set(sv, b); }
-    for (let j = 0; j < 3; j++) { o.t[j] += v[j]; a[j] += v[j]; b[j] += v[j]; tot[j] += v[j]; }
+    opt.fam.add(fv); if (P.fam.size && !P.fam.has(fv)) continue;
+    if (sd >= 0) { opt.sku.add(sv); if (P.sku.size && !P.sku.has(sv)) continue; }
+    let o = cl.get(ci); if (!o) { o = {v: ci, t: csNew(), fm: new Map(), ag: av, mo: new Map()}; cl.set(ci, o); }
+    let mo = o.mo.get(c.m[i]); if (!mo) { mo = {t: csNew(), fm: new Map()}; o.mo.set(c.m[i], mo); }
+    add(o.t, i); add(g(o.fm, fv), i); add(mo.t, i); add(g(mo.fm, fv), i); add(g(fT, fv), i); add(tot, i);
   }
-  return {fd, sd, ad, gd, cl, skT, tot, opt};
+  return {fd, sd, ad, gd, cl, fT, tot, opt};
 }
 function csDD(key, label, values, dim) {
   const set = csSt()[key], list = values.map(v => ({v, nm: clean(D.dims[dim].values[v]), raw: String(D.dims[dim].values[v])})).sort((p, q) => p.nm.localeCompare(q.nm));
@@ -2155,40 +2155,42 @@ function csDD(key, label, values, dim) {
 }
 function csHtml() {
   const P = csSt(), q = csCompute(); S._cs = q;
-  if (!q) return '<h2>Cuadro de doble entrada · Clientes por SKU</h2><p class="empty">Faltan las columnas Cliente o SKU en el Excel.</p>';
-  const {fd, sd, ad, gd, cl, skT, tot, opt} = q, k = 'cas', mi = {cas:0, fn:1, mb:2}[k], M = CSM[k];
+  if (!q) return '<h2>Cuadro de doble entrada · Clientes por familia</h2><p class="empty">Faltan las columnas Cliente o Familia en el Excel.</p>';
+  const {fd, sd, ad, gd, cl, fT, tot, opt} = q;
   const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
-  const skus = [...skT].filter(x => x[1][0] !== 0).sort((a, b) => b[1][mi] - a[1][mi]).map(x => x[0]), cols = P.cli.size ? skus : skus.slice(0, P.nC);
+  const cols = [...fT].filter(x => x[1][0] !== 0).sort((a, b) => Math.abs(b[1][0]) - Math.abs(a[1][0])).map(x => x[0]);
   const qn = nrm(P.q || ''), nmC = v => clean(D.dims[cliDim].values[v]);
-  let rows = [...cl.values()].filter(r => !qn || nrm(D.dims[cliDim].values[r.v]).includes(qn));
-  const gv = r => P.sort.k === 'name' ? nmC(r.v) : P.sort.k === 'tot' ? r.t[mi] : ((r.sk.get(+P.sort.k) || [0, 0, 0])[mi]);
-  rows.sort((a, b) => { const x = gv(a), y = gv(b); return typeof x === 'string' ? P.sort.d * x.localeCompare(y) : P.sort.d * (x - y) || (b.t[mi] - a.t[mi]); });
+  let rows = [...cl.values()].filter(r => r.t[0] !== 0 && (!qn || nrm(D.dims[cliDim].values[r.v]).includes(qn)));
+  const gv = r => P.sort.k === 'name' ? nmC(r.v) : P.sort.k === 'cas' ? r.t[2] : P.sort.k === 'tot' ? csDto(r.t) : csDto(r.fm.get(+P.sort.k));
+  rows.sort((a, b) => { const x = gv(a), y = gv(b); if (typeof x === 'string') return P.sort.d * x.localeCompare(y); const fa = isFinite(x), fb = isFinite(y); if (fa !== fb) return fa ? -1 : 1; return P.sort.d * (x - y) || (b.t[2] - a.t[2]); });
   const nRows = rows.length, show = rows.slice(0, P.nR); S._csShow = show.map(r => r.v);
-  const cmax = new Map(cols.map(s => [s, Math.max(1e-9, ...rows.map(r => (r.sk.get(s) || [0, 0, 0])[mi]))]));
-  const tmax = Math.max(1e-9, ...rows.map(r => r.t[mi]));
-  const cell = (v, mx, cls) => !v ? `<td class="mxc mxe ${cls || ''}">·</td>` : `<td class="mxc ${cls || ''}" style="${v > 0 ? `background:rgba(122,15,46,${(.06 + .55 * Math.min(1, v / mx)).toFixed(2)});${v / mx > .55 ? 'color:#fff' : ''}` : ''}"><span class="mxk" style="${v / mx > .55 ? 'color:#fff' : ''}">${M.f(v)}</span></td>`;
+  const refT = csDto(tot), ref = new Map(cols.map(f => [f, csDto(fT.get(f))]));
+  const pf = v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—';
+  const cell = (a, rf, cls, sub) => { const v = csDto(a); return !isFinite(v) ? `<td class="mxc mxe ${cls || ''}">·</td>` : `<td class="mxc ${cls || ''}" style="${mxColor(v, rf, 'dto')}" title="Descuentos $ ${fmtS(Math.abs(a[1]), 'money')} ÷ Venta bruta $ ${fmtS(Math.abs(a[0]), 'money')} · ${nf0.format(a[2])} CAS"><span class="mxk">${pf(v)}</span>${sub ? `<span>${nf0.format(a[2])} CAS</span>` : ''}</td>`; };
   const ic = kk => P.sort.k === String(kk) ? (P.sort.d > 0 ? ' ▲' : ' ▼') : '';
   const nf = P.ger.size + P.ag.size + P.cli.size + P.fam.size + P.sku.size;
-  const head = `<tr><th class="mxh mxs0"><button data-css="name">Cliente${ic('name')}</button></th><th class="mxh mxs1"><button data-css="tot">Total${ic('tot')}</button></th>${cols.map(s => `<th class="mxh"><button data-css="${s}" title="${esc(D.dims[sd].values[s])}">${esc(clean(D.dims[sd].values[s]))}${ic(s)}</button></th>`).join('')}</tr>`;
-  const body = show.map(r => { const op = P.open.has(r.v); return `<tr><th class="mxs0"><span class="mxt" data-cso="${r.v}" style="cursor:pointer" title="Abrir por mes">${op ? '▾' : '▸'}</span><button class="link" data-open="${r.v}" title="${esc(nmC(r.v))} · abrir la ficha del cliente" style="font-weight:600;color:var(--ink);text-align:left;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(nmC(r.v))}</button></th>${cell(r.t[mi], tmax, 'mxs1')}${cols.map(s => cell((r.sk.get(s) || [0, 0, 0])[mi], cmax.get(s))).join('')}</tr>` + (op ? [...r.mo].filter(([m, x]) => [...x.sk.values()].some(v => Math.abs(v) > 1e-9)).sort((a, b) => a[0] - b[0]).map(([m, x]) => `<tr class="mxsku"><th class="mxs0" style="padding-left:34px">${MESL[m - 1][0].toUpperCase() + MESL[m - 1].slice(1)}</th>${cell(x.t, tmax, 'mxs1')}${cols.map(s2 => cell(x.sk.get(s2) || 0, cmax.get(s2))).join('')}</tr>`).join('') : ''); }).join('');
-  const foot = `<tr class="mxtot"><th class="mxs0">Total ${nRows === cl.size ? '' : '(clientes buscados)'} <small class="flat">${nf0.format(nRows)} clientes</small></th><td class="mxc mxs1"><span class="mxk">${M.f(rows.reduce((s2, r) => s2 + r.t[mi], 0))}</span></td>${cols.map(s => `<td class="mxc"><span class="mxk">${M.f(rows.reduce((s2, r) => s2 + ((r.sk.get(s) || [0, 0, 0])[mi]), 0))}</span></td>`).join('')}</tr>`;
-  return `<div class="hd"><div><h2>Cuadro de doble entrada · Clientes por SKU</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. CAS por cliente y SKU. Filtrá por gerencia, agente de ventas o cliente para ver qué compra cada uno: cada filtro achica las opciones del siguiente y, si elegís clientes, aparecen todos los SKU que compraron. Tocá la flechita ▸ de un cliente para abrirlo por mes. Clic en el nombre del cliente para ver su ficha; clic en un título para ordenar.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csx="1">Exportar a Excel</button></div></div>
-  <div class="mxbar">${gd >= 0 ? csDD('ger', 'Gerencia', [...opt.ger], gd) : ''}${ad >= 0 ? csDD('ag', 'Agente de ventas', [...opt.ag], ad) : ''}${csDD('cli', 'Cliente', [...opt.cli], cliDim)}${fd >= 0 ? csDD('fam', 'Familia', [...opt.fam], fd) : ''}${csDD('sku', 'SKU', [...opt.sku], sd)}<button class="link" data-csclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button><span class="mxsp"></span><button class="link" data-csop="1">Abrir todo por mes</button><button class="link" data-csop="0">Cerrar todo</button><input type="search" id="csQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
-  ${cl.size ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
-  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">${nRows > P.nR ? `<button class="link" data-csmore="r">Ver ${Math.min(50, nRows - P.nR)} clientes más (quedan ${nf0.format(nRows - P.nR)})</button>` : ''}${!P.cli.size && skus.length > P.nC ? `<button class="link" data-csmore="c">Ver ${Math.min(20, skus.length - P.nC)} SKU más (quedan ${nf0.format(skus.length - P.nC)})</button>` : ''}</div>
-  <p class="note">Mostrando ${nf0.format(show.length)} de ${nf0.format(nRows)} clientes y ${nf0.format(cols.length)} de ${nf0.format(skus.length)} SKU. Más oscuro = más CAS dentro de ese SKU. El Excel trae todos los clientes y todos los SKU.</p>` : '<p class="empty">Sin ventas con estos filtros.</p>'}`;
+  const head = `<tr><th class="mxh mxs0"><button data-css="name" style="width:auto;display:inline">Cliente${ic('name')}</button> <button data-css="cas" style="width:auto;display:inline">· CAS${ic('cas')}</button></th><th class="mxh mxs1"><button data-css="tot" title="Ordenar por descuento total del cliente">Total${ic('tot')}</button></th>${cols.map(f => `<th class="mxh"><button data-css="${f}" title="Ordenar por descuento en ${esc(clean(D.dims[fd].values[f]))}">${esc(clean(D.dims[fd].values[f]))}${ic(f)}</button></th>`).join('')}</tr>`;
+  const mlab = m => MESL[m - 1][0].toUpperCase() + MESL[m - 1].slice(1);
+  const body = show.map(r => { const op = P.open.has(r.v); return `<tr><th class="mxs0"><span class="mxt" data-cso="${r.v}" style="cursor:pointer" title="Abrir por mes">${op ? '▾' : '▸'}</span><button class="link" data-open="${r.v}" title="${esc(nmC(r.v))} · abrir la ficha del cliente" style="font-weight:600;color:var(--ink);text-align:left;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(nmC(r.v))}</button></th>${cell(r.t, refT, 'mxs1', true)}${cols.map(f => cell(r.fm.get(f), ref.get(f))).join('')}</tr>` + (op ? [...r.mo].filter(([m, x]) => x.t[0] !== 0).sort((a, b) => a[0] - b[0]).map(([m, x]) => `<tr class="mxsku"><th class="mxs0" style="padding-left:34px">${mlab(m)}</th>${cell(x.t, refT, 'mxs1', true)}${cols.map(f => cell(x.fm.get(f), ref.get(f))).join('')}</tr>`).join('') : ''); }).join('');
+  const foot = `<tr class="mxtot"><th class="mxs0">Total <small class="flat">${nf0.format([...cl.values()].filter(r => r.t[0] !== 0).length)} clientes</small></th>${cell(tot, NaN, 'mxs1', true)}${cols.map(f => cell(fT.get(f), NaN)).join('')}</tr>`;
+  return `<div class="hd"><div><h2>Cuadro de doble entrada · Clientes por familia</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. En cada celda, el <b>descuento promedio</b> del cliente en esa familia (descuentos ÷ venta bruta). Filtrá por gerencia, agente de ventas o cliente: cada filtro achica las opciones del siguiente. Tocá la flechita ▸ de un cliente para abrirlo por mes; clic en el nombre para ver su ficha; clic en un título para ordenar.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csx="1">Exportar a Excel</button></div></div>
+  <div class="mxbar">${gd >= 0 ? csDD('ger', 'Gerencia', [...opt.ger], gd) : ''}${ad >= 0 ? csDD('ag', 'Agente de ventas', [...opt.ag], ad) : ''}${csDD('cli', 'Cliente', [...opt.cli], cliDim)}${csDD('fam', 'Familia', [...opt.fam], fd)}${sd >= 0 ? csDD('sku', 'SKU', [...opt.sku], sd) : ''}<button class="link" data-csclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button><span class="mxsp"></span><button class="link" data-csop="1">Abrir todo por mes</button><button class="link" data-csop="0">Cerrar todo</button><input type="search" id="csQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
+  <div class="fks" style="margin-top:12px"><div class="fk"><span class="t">Descuento promedio</span><span class="v num">${pf(refT)}</span><span class="c"><span class="flat">$ ${fmtS(Math.abs(tot[1]), 'money')} de descuentos sobre $ ${fmtS(Math.abs(tot[0]), 'money')} de venta bruta</span></span></div><div class="fk"><span class="t">Clientes</span><span class="v num">${nf0.format(nRows)}</span></div></div>
+  ${rows.length ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+  ${nRows > P.nR ? `<button class="link more" data-csmore="r">Ver ${Math.min(50, nRows - P.nR)} clientes más (quedan ${nf0.format(nRows - P.nR)})</button>` : ''}
+  <p class="note">Verde = el cliente tiene menos descuento que el promedio de esa familia; rojo = más descuento. La última fila es el descuento promedio de cada familia. Pasá el mouse por una celda para ver los descuentos y la venta bruta.</p>` : '<p class="empty">Sin ventas con estos filtros.</p>'}`;
 }
 function csRender() { const el = $('fcs'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.csdd); const w0 = el.querySelector('.mxwrap'), sx = w0 ? w0.scrollLeft : 0, foc = document.activeElement && document.activeElement.id === 'csQ', pos = foc ? document.activeElement.selectionStart : 0; el.innerHTML = csHtml(); open.forEach(k => { const d = el.querySelector(`details[data-csdd="${k}"]`); if (d) d.open = true; }); const w = el.querySelector('.mxwrap'); if (w) w.scrollLeft = sx; if (foc) { const i = $('csQ'); i.focus(); i.setSelectionRange(pos, pos); } }
 function csExport() {
-  const q = S._cs; if (!q) return; const {sd, ad, cl, skT} = q, P = csSt(), mi = 0;
-  const skus = [...skT].filter(x => x[1][0] !== 0).sort((a, b) => b[1][mi] - a[1][mi]).map(x => x[0]), rows = [...cl.values()].sort((a, b) => b.t[mi] - a.t[mi]);
-  const num = v => P.m === 'cas' ? v : Math.round(v * 100) / 100;
-  const data = [['Cliente', 'Agente de ventas', 'Mes', 'Total CAS', ...skus.map(s => clean(D.dims[sd].values[s]))]];
-  rows.forEach(r => { const cn = clean(D.dims[cliDim].values[r.v]), an = ad >= 0 && r.ag >= 0 ? clean(D.dims[ad].values[r.ag]) : ''; data.push([cn, an, 'Total', num(r.t[0]), ...skus.map(s2 => { const a = r.sk.get(s2); return a && a[0] ? num(a[0]) : ''; })]); [...r.mo].filter(([m, x]) => [...x.sk.values()].some(v => Math.abs(v) > 1e-9)).sort((a, b) => a[0] - b[0]).forEach(([m, x]) => data.push([cn, an, MESL[m - 1], num(x.t), ...skus.map(s2 => x.sk.get(s2) ? num(x.sk.get(s2)) : '')])); });
-  data.push(['Total', '', '', num(rows.reduce((s2, r) => s2 + r.t[mi], 0)), ...skus.map(s => num(skT.get(s)[mi]))]);
+  const q = S._cs; if (!q) return; const {fd, ad, cl, fT, tot} = q;
+  const cols = [...fT].filter(x => x[1][0] !== 0).sort((a, b) => Math.abs(b[1][0]) - Math.abs(a[1][0])).map(x => x[0]), rows = [...cl.values()].filter(r => r.t[0] !== 0).sort((a, b) => b.t[2] - a.t[2]);
+  const pv = a => { const v = csDto(a); return isFinite(v) ? Math.round(v * 1000) / 10 : ''; };
+  const data = [['Cliente', 'Agente de ventas', 'Mes', 'CAS', 'Descuento total %', ...cols.map(f => 'Descuento ' + clean(D.dims[fd].values[f]) + ' %')]];
+  rows.forEach(r => { const cn = clean(D.dims[cliDim].values[r.v]), an = ad >= 0 && r.ag >= 0 ? clean(D.dims[ad].values[r.ag]) : ''; data.push([cn, an, 'Total', Math.round(r.t[2] * 100) / 100, pv(r.t), ...cols.map(f => pv(r.fm.get(f)))]); [...r.mo].filter(([m, x]) => x.t[0] !== 0).sort((a, b) => a[0] - b[0]).forEach(([m, x]) => data.push([cn, an, MESL[m - 1], Math.round(x.t[2] * 100) / 100, pv(x.t), ...cols.map(f => pv(x.fm.get(f)))])); });
+  data.push(['Total', '', '', Math.round(tot[2] * 100) / 100, pv(tot), ...cols.map(f => pv(fT.get(f)))]);
   const lines = data.map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', ',') : /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';'));
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = safeName(`Cuadro clientes por SKU CAS ${sL(S.A).replace('/', '-')}.csv`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  a.href = URL.createObjectURL(blob); a.download = safeName(`Cuadro clientes por familia descuento ${sL(S.A).replace('/', '-')}.csv`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 $('app').addEventListener('click', e => {
   if (S.tab !== 'fam') return; const t = e.target; if (!t.closest('#fcs')) return; const P = csSt();
