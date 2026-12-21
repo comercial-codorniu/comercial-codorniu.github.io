@@ -375,7 +375,7 @@ svg text.ql.dn{fill:var(--down)}
     <p class="finding" id="finding">Cargando datos…</p>
     <nav class="mtabs" id="mtabs" hidden=""><button data-tab="res">Resumen general</button><button data-tab="cli">Clientes</button><button data-tab="fam">Familias</button></nav>
   </div>
-  <div class="meta"><div id="fileinfo"></div><button class="btn pri" id="expBtn" hidden="" title="Genera un archivo con los datos de hoy adentro, para mandar por mail o Teams">Exportar para compartir</button> <button class="btn pri" id="encBtn" hidden="" title="Publicar los datos en la página web, protegidos con contraseña">Publicar en la web</button> <button class="btn pri" id="dirBtn" hidden="">Conectar carpeta del Excel</button> <button class="btn pri" id="upBtn" hidden="">Cargar Excel actualizado</button></div>
+  <div class="meta"><div id="fileinfo"></div><button class="btn" id="buyBtn" hidden="" title="Clientes que, según su frecuencia, deberían comprar este mes"></button> <button class="btn pri" id="expBtn" hidden="" title="Genera un archivo con los datos de hoy adentro, para mandar por mail o Teams">Exportar para compartir</button> <button class="btn pri" id="encBtn" hidden="" title="Publicar los datos en la página web, protegidos con contraseña">Publicar en la web</button> <button class="btn pri" id="dirBtn" hidden="">Conectar carpeta del Excel</button> <button class="btn pri" id="upBtn" hidden="">Cargar Excel actualizado</button></div>
 </div></header>
 
 <div class="bar" id="bar" hidden=""><div class="wrap">
@@ -411,6 +411,7 @@ svg text.ql.dn{fill:var(--down)}
   <div class="steps" id="encMsg"></div>
   <div class="acts" style="flex-wrap:wrap"><button class="btn" id="encClose">Cerrar</button><button class="btn" id="pubOff" hidden="">Desconectar</button><button class="btn solid" id="encGo">Conectar y publicar</button></div>
 </div></div>
+<div class="dlg" id="buyDlg"><div class="box" style="max-width:1200px"></div></div>
 <div class="dlg" id="dlg"><div class="box">
   <h3>Cargar Excel actualizado</h3>
   <p class="note">Guardá el archivo en Excel después de pegar la bajada de SAP, así quedan registrados los resultados de las fórmulas. Se leen todas las hojas que se llamen “BD” más la temporada (BD 2526, BD 2627, BD 2728…).</p>
@@ -2191,7 +2192,7 @@ function setData(ds, info) {
   buildBar();
   $('fileinfo').textContent = info || '';
   $('expBtn').hidden = true;
-  $('app').dataset.built = ''; render();
+  $('app').dataset.built = ''; render(); try { buyAlertInit(); } catch (e) {}
 }
 const fmtDate = s => { try { return new Date(s).toLocaleString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}); } catch (e) { return ''; } };
 
@@ -2389,6 +2390,71 @@ $('encGo').addEventListener('click', async () => {
   catch (e) { msg.innerHTML = '<div class="down">No se pudo publicar: ' + esc(e.message || String(e)) + '</div>'; }
   $('encGo').disabled = false;
 });
+
+/* ---------- alerta: clientes que deberían comprar este mes ---------- */
+function buyList() {
+  if (cliDim < 0 || !D) return null;
+  const now = new Date(), cmn = now.getMonth() + 1, cm = cmn >= 7 ? cmn - 6 : cmn + 6, fy = (cmn >= 7 ? now.getFullYear() : now.getFullYear() - 1) % 100;
+  const ai = D.seasons.findIndex(x => +x.code.slice(0, 2) === fy); if (ai < 0) return null;
+  const sv = {A: S.A, B: S.B, f: S.f, months: S.months, period: S.period, extra: S.extra};
+  S.A = ai; S.B = D.seasons.findIndex(x => +x.code.slice(0, 2) === fy - 1); S.f = new Map(); S.months = new Set(); S.period = 'fy'; S.extra = new Set();
+  let r; try { r = compute(); } finally { Object.assign(S, sv); }
+  const hasB = S.B >= 0 && r.cliCas.length > 1, offB = 12, nc = r.exA.length;
+  const mlab = t => { const k = t - 1, yy = fy + Math.floor(k / 12), mo = ((k % 12) + 12) % 12 + 1; return MESL[mo - 1] + ' ' + String(mo <= 6 ? yy : yy + 1).padStart(2, '0'); };
+  const freq = g => g < 1.5 ? 'Mensual' : g < 2.5 ? 'Bimestral' : g < 3.5 ? 'Trimestral' : g < 5 ? 'Cuatrimestral' : g < 9 ? 'Semestral' : 'Anual';
+  const due = [], late = [];
+  for (let i = 0; i < nc; i++) {
+    const ts = [], vs = [];
+    if (hasB && r.cliCas[1]) for (let mo = 1; mo <= 12; mo++) { const v = r.cliCas[1][i * 13 + mo]; if (v > 0) { ts.push(mo - offB); vs.push(v); } }
+    for (let mo = 1; mo <= 12; mo++) { const v = r.cliCas[0][i * 13 + mo]; if (v > 0) { ts.push(mo); vs.push(v); } }
+    if (ts.length < 2) continue;
+    const last = ts[ts.length - 1], w = ts.map((t, k) => [t, vs[k]]).filter(([t]) => t > last - 12); let g = w.length >= 2 ? (last - w[0][0]) / (w.length - 1) : last - ts[ts.length - 2];
+    const next = last + Math.max(1, Math.round(g)); if (last >= cm) continue; // ya compró este mes
+    const x = {i, last, next, g, avg: w.reduce((s, z) => s + z[1], 0) / w.length, ge: cInfo(i, 'gerencia') || '', ag: cInfo(i, 'ag de ventas') || ''};
+    if (next === cm) due.push(x); else if (next < cm && next >= cm - 2) late.push(x);
+  }
+  const srt = (a, b) => b.avg - a.avg; due.sort(srt); late.sort(srt);
+  return {cm, mes: MESL[cm - 1], due, late, mlab, freq};
+}
+function buyAlertHtml() {
+  const L = S._buy; if (!L) return '';
+  const st = S.buyF || (S.buyF = {tab: 'due', ge: '', ag: '', q: ''}), all = st.tab === 'due' ? L.due : L.late;
+  const ges = [...new Set([...L.due, ...L.late].map(x => x.ge).filter(Boolean))].sort(), ags = [...new Set([...L.due, ...L.late].filter(x => !st.ge || x.ge === st.ge).map(x => x.ag).filter(Boolean))].sort();
+  const q = nrm(st.q || ''), rows = all.filter(x => (!st.ge || x.ge === st.ge) && (!st.ag || x.ag === st.ag) && (!q || nrm(D.dims[cliDim].values[x.i]).includes(q)));
+  S._buyRows = rows;
+  return `<div class="hd" style="margin-bottom:6px"><div><h3>🔔 Clientes que deberían comprar en ${esc(L.mes)}</h3><p class="sub">Según cada cuántos meses compró cada cliente en los últimos 12 meses, y que todavía no compró este mes. Tocá un cliente para ver su ficha.</p></div></div>
+  <div class="tabs"><button class="${st.tab === 'due' ? 'on' : ''}" data-bt="due">Le toca este mes · ${L.due.length}</button><button class="${st.tab === 'late' ? 'on' : ''}" data-bt="late">Atrasados (le tocaba en los últimos 2 meses) · ${L.late.length}</button></div>
+  <div class="pvbar"><select data-bf="ge"><option value="">Todas las gerencias</option>${ges.map(g => `<option${st.ge === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><select data-bf="ag"><option value="">Todos los agentes</option>${ags.map(g => `<option${st.ag === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><input class="bq" type="search" placeholder="Buscar cliente…" value="${esc(st.q)}" autocomplete="off"><button class="btn" data-bx="1">Descargar Excel</button></div>
+  <div class="scroll" style="max-height:52vh"><table class="tbl"><thead><tr><th><button>Cliente</button></th><th><button>Gerencia</button></th><th><button>Agente de ventas</button></th><th><button>Frecuencia</button></th><th class="r"><button>Últ. compra</button></th><th class="r"><button>${st.tab === 'due' ? 'Le toca' : 'Le tocaba'}</button></th><th class="r"><button title="CAS promedio de cada compra en los últimos 12 meses">CAS por compra</button></th></tr></thead><tbody>
+  ${rows.map(x => `<tr data-bo="${x.i}" style="cursor:pointer"><td><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''))}</td><td>${esc(x.ge)}</td><td>${esc(x.ag)}</td><td><span class="fq">${L.freq(x.g)}</span></td><td class="r">${esc(L.mlab(x.last))}</td><td class="r"><span class="d ${st.tab === 'due' ? 'up' : 'down'}">${esc(L.mlab(x.next))}</span></td><td class="r"><b>${fmt(x.avg, 'int')}</b></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay clientes con estos filtros.</td></tr>'}</tbody></table></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap"><label class="flat" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="buyOff"> No mostrar más hoy</label><span class="flat">${nf0.format(rows.length)} clientes · ${fmt(rows.reduce((s, x) => s + x.avg, 0), 'int')} CAS esperados</span><button class="btn pri" data-bc="1">Cerrar</button></div>`;
+}
+function openBuyAlert() { S._buy = buyList(); const d = $('buyDlg'); if (!S._buy || !d) return; d.querySelector('.box').innerHTML = buyAlertHtml(); d.classList.add('open'); }
+function buyAlertInit() {
+  let L; try { L = buyList(); } catch (e) { return; } S._buy = L;
+  const b = $('buyBtn'); if (b) { const n = L ? L.due.length + L.late.length : 0; b.hidden = !n; b.textContent = `🔔 Para comprar en ${L ? L.mes : ''} (${L ? L.due.length : 0})`; }
+  if (!L || !(L.due.length + L.late.length) || S._buyShown) return; S._buyShown = true;
+  let off = ''; try { off = localStorage.getItem('dash-buy-off') || ''; } catch (e) {}
+  if (off === new Date().toDateString()) return;
+  setTimeout(openBuyAlert, 400);
+}
+function buyExport() {
+  const L = S._buy, rows = S._buyRows || [], B = v => ({v, s: 1}), N = v => ({v, s: 2});
+  const out = [[{v: `Clientes que deberían comprar en ${L.mes}`, s: 5}], [], [B('Código'), B('Cliente'), B('Gerencia'), B('Agente de ventas'), B('Frecuencia'), B('Últ. compra'), B(S.buyF.tab === 'due' ? 'Le toca' : 'Le tocaba'), B('CAS por compra')]];
+  rows.forEach(x => out.push([code(D.dims[cliDim].values[x.i]) || '', clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''), x.ge, x.ag, L.freq(x.g), L.mlab(x.last), L.mlab(x.next), N(Math.round(x.avg))]));
+  const blob = xlsxBlob([{name: 'Para comprar', rows: out, widths: [10, 40, 20, 28, 14, 12, 12, 14]}]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Clientes para comprar en ${L.mes}.xlsx`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+document.addEventListener('click', e => {
+  const d = $('buyDlg'); if (!d || !d.contains(e.target)) { if (e.target.closest && e.target.closest('#buyBtn')) openBuyAlert(); return; }
+  const t = e.target;
+  if (t === d || t.closest('[data-bc]')) { const off = $('buyOff'); if (off && off.checked) try { localStorage.setItem('dash-buy-off', new Date().toDateString()); } catch (er) {} d.classList.remove('open'); return; }
+  const bt = t.closest('[data-bt]'); if (bt) { S.buyF.tab = bt.dataset.bt; d.querySelector('.box').innerHTML = buyAlertHtml(); return; }
+  if (t.closest('[data-bx]')) { buyExport(); return; }
+  const bo = t.closest('[data-bo]'); if (bo) { d.classList.remove('open'); openFicha(+bo.dataset.bo); }
+});
+document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.bf; if (!f || !$('buyDlg').contains(e.target)) return; S.buyF[f] = e.target.value; if (f === 'ge') S.buyF.ag = ''; $('buyDlg').querySelector('.box').innerHTML = buyAlertHtml(); });
+let bqT; document.addEventListener('input', e => { if (!e.target.classList || !e.target.classList.contains('bq')) return; S.buyF.q = e.target.value; clearTimeout(bqT); bqT = setTimeout(() => { const box = $('buyDlg').querySelector('.box'); const pos = e.target.selectionStart; box.innerHTML = buyAlertHtml(); const nq = box.querySelector('.bq'); if (nq) { nq.focus(); try { nq.setSelectionRange(pos, pos); } catch (er) {} } }, 250); });
 
 /* ---------- modo carpeta: el archivo HTML lee solo el Excel que está en su carpeta ---------- */
 const idb = (op, val) => new Promise(res => { try { const rq = indexedDB.open('dash-comercial', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('kv'); rq.onerror = () => res(null);
