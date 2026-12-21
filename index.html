@@ -2010,9 +2010,10 @@ function mxDims() { const cols = mxColDims(); if (!cols.includes(S.mxCol)) S.mxC
 function mxCompute() {
   const {fd, sd, ad} = mxDims(); if (fd < 0 || sd < 0 || ad == null || ad < 0) return null;
   const c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths(), F = S.mx;
-  const fams = new Map(), agT = new Map(), tot = mxNew(), opt = {fam: new Set(), sku: new Set(), ag: new Set()};
+  const fams = new Map(), agT = new Map(), tot = mxNew(), cT = mxNew(), opt = {fam: new Set(), sku: new Set(), ag: new Set()};
   rows: for (let i = 0; i < n; i++) {
     if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
+    mxAdd(cT, X, i);
     for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
     const fv = c.d[fd][i], sv = c.d[sd][i], av = c.d[ad][i];
     opt.fam.add(fv); if (!F.fam.size || F.fam.has(fv)) opt.sku.add(sv); opt.ag.add(av);
@@ -2023,7 +2024,7 @@ function mxCompute() {
     mxAdd(fo.a, X, i); mxAdd(so.a, X, i); mxAdd(g(fo.ag, av), X, i); mxAdd(g(so.ag, av), X, i); mxAdd(g(agT, av), X, i); mxAdd(tot, X, i);
   }
   const agents = [...agT].sort((p, q) => q[1][2] - p[1][2]).map(x => x[0]);
-  return {fd, sd, ad, fams, agT, tot, agents, opt};
+  return {fd, sd, ad, fams, agT, tot, cT, agents, opt};
 }
 function mxSortRows(list, getA) {
   const k = S.mxSort.k, col = S.mxSort.col, dir = S.mxSort.d;
@@ -2049,7 +2050,7 @@ function mxDD(key, label, values, dim) {
 function mxHtml() {
   const q = mxCompute(); S._mx = q;
   if (!q) return '<h2>Cuadro de doble entrada</h2><p class="empty">Faltan las columnas Familia, SKU o Agente de ventas en el Excel.</p>';
-  const {fd, sd, ad, fams, agT, tot, agents, opt} = q; if (!S.mxShow.has(S.mxM)) { S.mxM = [...S.mxShow][0]; if (S.mxSort.k !== 'name') S.mxSort.k = S.mxM; } const k = S.mxM;
+  const {fd, sd, ad, fams, agT, tot, cT, agents, opt} = q; if (!S.mxShow.has(S.mxM)) { S.mxM = [...S.mxShow][0]; if (S.mxSort.k !== 'name') S.mxSort.k = S.mxM; } const k = S.mxM;
   const nf = S.mx.fam.size + S.mx.sku.size + S.mx.ag.size;
   const famRows = mxSortRows([...fams.values()].map(f => ({...f, nm: clean(D.dims[fd].values[f.v])})), (r, col) => col == null ? r.a : r.ag.get(col));
   const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
@@ -2066,7 +2067,7 @@ function mxHtml() {
   <div class="mxbar">${mxDD('fam', 'Familia', [...opt.fam], fd)}${mxDD('sku', 'SKU', [...opt.sku], sd)}${mxDD('ag', dimName(ad), [...opt.ag], ad)}<button class="link" data-mxclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button>
   <span class="mxsp"></span>
   <button class="link" data-mxopen="all">Expandir todo</button><button class="link" data-mxopen="none">Contraer todo</button></div>
-  <div class="fks" style="margin-top:12px">${kp}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
+  <div class="fks f7" style="margin-top:12px">${kp}${[['Peso en facturación', tot[2], cT[2], 'money'], ['Peso en CAS', tot[5], cT[5], 'cas'], ['Peso en margen', tot[3], cT[3], 'money']].map(([l, a, b, u]) => `<div class="fk"><span class="t">${l}</span><span class="v num">${b ? nf1.format(a / b * 100) + ' %' : '—'}</span><span class="c">${u === 'cas' ? nf0.format(a) + ' CAS' : '$ ' + fmtS(a, 'money')} de <span class="nw">${u === 'cas' ? nf0.format(b) + ' CAS' : '$ ' + fmtS(b, 'money')}</span> (total compañía)</span></div>`).join('')}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
   ${fams.size ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
   <p class="note">Verde = mejor que el promedio de la columna, rojo = peor (en descuento, menos descuento es mejor). Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: Descuento = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta. Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
 }
