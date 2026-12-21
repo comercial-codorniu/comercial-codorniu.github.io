@@ -698,7 +698,7 @@ const nf1 = new Intl.NumberFormat('es-AR',{minimumFractionDigits:1,maximumFracti
 
 let D = null, cliDim = -1;
 const BDG_ACTIVO = false; // presupuesto apagado hasta que la hoja BDG esté abierta por canal
-const S = {pvView:'pv', pvLv:['gerencia','ag de ventas',''], pvOpen:new Set(), pvSort:{k:'ca', d:-1}, pvQ:'', evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto','cc']), mxM:'cc', mxSort:{k:'cc', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'cas', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'cas', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
+const S = {pvView:'pv', pvLv:['gerencia','ag de ventas',''], pvOpen:new Set(), pvSort:{k:'ca', d:-1}, pvQ:'', evM:null, evT:'left', evAll:false, evOpen:false, fdim:'familia', fsel:{}, mx:{fam:new Set(), sku:new Set(), ag:new Set()}, mxCol:-1, mxShow:new Set(['dto']), mxM:'dto', mxSort:{k:'dto', col:null, d:-1}, mxOpen:new Set(), fam:null, famM:'cas', famSort:{k:'casA', d:-1}, famQ:'', famEst:'', tcSort:{k:'casA', d:-1}, tcAll:false, byTab:'reg', byAll:false, nbTab:'was', nbAll:false, bdgOn:false, tab:'res', client:null, parM:'cas', fichaM:'fn', movTab:'new', cliQ:'', lsort:{k:'cas', d:-1}, lN:30, heatMetric:'cas', heat:-1, heatAll:false, A:0, B:-1, period:'ytd', extra:new Set(), months:new Set(), f:new Map(), metric:'cas', rank:-1, rankSort:'val', rankAll:false, mix:-1, cum:false, cliTab:'all', hist:[]};
 
 const fmt = (v, k) => {
   if (v == null || !isFinite(v)) return '—';
@@ -2001,7 +2001,7 @@ let fqT = null;
 $('app').addEventListener('input', e => { if (e.target.id !== 'famQ') return; S.famQ = e.target.value; clearTimeout(fqT); fqT = setTimeout(() => { $('flst').innerHTML = famListHtml(S._fq); const el = $('famQ'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); });
 
 // ===== Cuadro de doble entrada (Familia/SKU x Agente) =====
-const MXM = {dto:{l:'DTO promedio', f:v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—', good:-1}, cc:{l:'Contribución promedio', f:v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—', good:1}, tp:{l:'Total promedio', f:v => isFinite(v) ? fmtS(v, 'money') : '—', good:1}};
+const MXM = {dto:{l:'Descuento promedio', f:v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—', good:-1}, cc:{l:'Contribución promedio', f:v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—', good:1}, tp:{l:'Total promedio', f:v => isFinite(v) ? fmtS(v, 'money') : '—', good:1}};
 const mxNew = () => new Float64Array(6); // vb, desc, fn, cc, ops, cas
 const mxAdd = (a, X, i) => { a[0] += X[1][i]; a[1] += X[2][i]; a[2] += X[3][i]; a[3] += X[6][i]; if (X[3][i] !== 0) a[4]++; a[5] += X[0][i]; };
 const mxVal = (a, k) => !a ? NaN : k === 'dto' ? (a[0] ? Math.abs(a[1]) / Math.abs(a[0]) : NaN) : k === 'cc' ? (a[2] > 0 ? a[3] / a[2] : NaN) : (a[4] ? a[2] / a[4] : NaN);
@@ -2062,21 +2062,21 @@ function mxHtml() {
   const kp = ['dto','cc','tp'].filter(m => S.mxShow.has(m)).map(m => `<div class="fk"><span class="t">${MXM[m].l}</span><span class="v num">${MXM[m].f(mxVal(tot, m))}</span></div>`).join('');
   return `<div class="hd"><div><h2>Cuadro de doble entrada · Familia y SKU por ${esc(dimName(ad).toLowerCase())}</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. Elegí cómo abrir las columnas y qué datos ver en cada celda.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-mxx="1">Exportar a Excel</button></div></div>
   <div class="mxbar"><span class="lbl" style="color:var(--mute);font-size:13px">Columnas por</span><select id="mxColSel" class="srch" style="min-width:0;padding:6px 10px;font-size:14px">${mxColDims().map(i => `<option value="${i}" ${i === ad ? 'selected' : ''}>${esc(dimName(i))}</option>`).join('')}</select>
-  <span class="lbl" style="color:var(--mute);font-size:13px;margin-left:10px">Mostrar</span><div class="seg">${Object.entries(MXM).map(([m, x]) => `<button class="${S.mxShow.has(m) ? 'on' : ''}" data-mxshow="${m}" title="Prender o apagar">${S.mxShow.has(m) ? '✓ ' : ''}${x.l.replace(' promedio', '')}</button>`).join('')}</div></div>
+  <span class="lbl" style="color:var(--mute);font-size:13px;margin-left:10px">Ver</span><div class="seg">${['dto', 'cc'].map(m => `<button class="${S.mxShow.has(m) ? 'on' : ''}" data-mxshow="${m}">${MXM[m].l.replace(' promedio', '')}</button>`).join('')}</div></div>
   <div class="mxbar">${mxDD('fam', 'Familia', [...opt.fam], fd)}${mxDD('sku', 'SKU', [...opt.sku], sd)}${mxDD('ag', dimName(ad), [...opt.ag], ad)}<button class="link" data-mxclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button>
-  <span class="mxsp"></span><span class="lbl" style="color:var(--mute);font-size:13px">Color y orden por</span><div class="seg">${Object.entries(MXM).filter(([m]) => S.mxShow.has(m)).map(([m, x]) => `<button class="${k === m ? 'on' : ''}" data-mxm="${m}">${x.l.replace(' promedio', '')}</button>`).join('')}</div>
+  <span class="mxsp"></span>
   <button class="link" data-mxopen="all">Expandir todo</button><button class="link" data-mxopen="none">Contraer todo</button></div>
   <div class="fks" style="margin-top:12px">${kp}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
   ${fams.size ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
-  <p class="note">Verde = mejor que el promedio de la columna, rojo = peor (en DTO, menos descuento es mejor). Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: DTO = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta; Total promedio = facturación neta ÷ cantidad de operaciones (líneas del Excel con facturación). Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
+  <p class="note">Verde = mejor que el promedio de la columna, rojo = peor (en descuento, menos descuento es mejor). Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: Descuento = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta. Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
 }
 function mxRender() { const el = $('fmx'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.mxdd); const qv = {}; el.querySelectorAll('[data-mxq]').forEach(i => qv[i.dataset.mxq] = i.value); const sx = el.querySelector('.mxwrap') ? el.querySelector('.mxwrap').scrollLeft : 0; el.innerHTML = mxHtml(); open.forEach(k => { const d = el.querySelector(`details[data-mxdd="${k}"]`); if (d) { d.open = true; const i = d.querySelector('[data-mxq]'); if (qv[k]) { i.value = qv[k]; mxFilterList(i); } } }); const w = el.querySelector('.mxwrap'); if (w) w.scrollLeft = sx; }
 function mxFilterList(inp) { const qn = nrm(inp.value); inp.closest('.mxpop').querySelectorAll('.opt').forEach(l => l.hidden = qn && !l.dataset.nm.includes(qn)); }
 function mxExport() {
   const q = S._mx; if (!q) return; const {fd, sd, ad, fams, tot} = q;
   const nfx = (v, d) => isFinite(v) ? v.toFixed(d).replace('.', ',') : '';
-  const lines = [['Familia','SKU',dimName(ad),'DTO promedio %','Contribución promedio %','Total promedio $','Operaciones','Facturación neta $','CAS'].join(';')];
-  const ln = (f, s, a, x) => lines.push([f, s, a, nfx(mxVal(x, 'dto') * 100, 2), nfx(mxVal(x, 'cc') * 100, 2), nfx(mxVal(x, 'tp'), 2), x[4], nfx(x[2], 2), nfx(x[5], 2)].map(v => typeof v === 'string' && /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';'));
+  const lines = [['Familia','SKU',dimName(ad),'Descuento promedio %','Contribución promedio %','Operaciones','Facturación neta $','CAS'].join(';')];
+  const ln = (f, s, a, x) => lines.push([f, s, a, nfx(mxVal(x, 'dto') * 100, 2), nfx(mxVal(x, 'cc') * 100, 2), x[4], nfx(x[2], 2), nfx(x[5], 2)].map(v => typeof v === 'string' && /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';'));
   for (const f of fams.values()) { const fn = clean(D.dims[fd].values[f.v]); ln(fn, '(Total familia)', '(Todos)', f.a); for (const [a, x] of f.ag) ln(fn, '(Total familia)', clean(D.dims[ad].values[a]), x); for (const s of f.skus.values()) { const sn = clean(D.dims[sd].values[s.v]); ln(fn, sn, '(Todos)', s.a); for (const [a, x] of s.ag) ln(fn, sn, clean(D.dims[ad].values[a]), x); } }
   ln('(Total general)', '', '(Todos)', tot);
   const blob = new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}), a = document.createElement('a');
@@ -2090,7 +2090,7 @@ $('app').addEventListener('click', e => {
   const mo = t.closest('[data-mxopen]'); if (mo) { if (mo.dataset.mxopen === 'all') S._mx && S._mx.fams.forEach((f, v) => S.mxOpen.add(v)); else S.mxOpen.clear(); mxRender(); return; }
   const mc = t.closest('[data-mxclr]'); if (mc) { const k = mc.dataset.mxclr; if (k === 'all') { S.mx.fam.clear(); S.mx.sku.clear(); S.mx.ag.clear(); } else S.mx[k].clear(); mxRender(); return; }
   const mx = t.closest('[data-mxx]'); if (mx) { mxExport(); return; }
-  const sh = t.closest('[data-mxshow]'); if (sh) { const m = sh.dataset.mxshow; if (S.mxShow.has(m)) { if (S.mxShow.size > 1) S.mxShow.delete(m); } else S.mxShow.add(m); mxRender(); return; }
+  const sh = t.closest('[data-mxshow]'); if (sh) { const m = sh.dataset.mxshow; S.mxShow = new Set([m]); S.mxM = m; if (S.mxSort.k !== 'name') S.mxSort = {k: m, col: S.mxSort.col, d: -1}; mxRender(); return; }
 });
 $('app').addEventListener('change', e => { if (e.target.id === 'mxColSel') { S.mxCol = +e.target.value; S.mx.ag.clear(); if (S.mxSort.col != null) S.mxSort.col = null; mxRender(); return; } const cb = e.target.closest('[data-mxv]'); if (!cb) return; const set = S.mx[cb.dataset.mxv], v = +cb.value; cb.checked ? set.add(v) : set.delete(v); if (cb.dataset.mxv === 'fam') [...S.mx.fam].length; mxRender(); });
 $('app').addEventListener('input', e => { if (e.target.dataset && e.target.dataset.mxq) mxFilterList(e.target); });
