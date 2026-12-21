@@ -1321,6 +1321,7 @@ function render() {
   $('mtabs').hidden = false; document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   document.body.classList.toggle('tab-cli', S.tab === 'cli'); document.body.classList.toggle('tab-fam', S.tab === 'fam'); $('pagetag').hidden = false; $('pagetag').textContent = S.tab === 'cli' ? 'Clientes' : S.tab === 'fam' ? 'Familias' : 'Resumen general';
   renderBar();
+  try { const bk = JSON.stringify([...S.f].filter(([k, v]) => v.size).map(([k, v]) => [k, [...v].sort()])); if (S._buy !== undefined && S._buyKey !== bk) { S._buyKey = bk; S._buy = buyList(); const b = $('buyBtn'); if (b) { const L = S._buy; b.hidden = !L || !(L.due.length + L.late.length); b.textContent = `🔔 Para comprar en ${L ? L.mes : ''} (${L ? L.due.length : 0})`; } if (S.buyF) { S.buyF.ge = ''; S.buyF.ag = ''; } } } catch (e) {}
   if (S.tab === 'cli' && cliDim >= 0) { renderCli(); return; }
   if (S.tab === 'fam') { renderFam(); return; }
   const r = compute();
@@ -1844,7 +1845,7 @@ let pvT; $('app').addEventListener('input', e => { if (e.target.classList && e.t
 const FAM_EST = {up:['Creciendo','#178a50'], down:['En baja','#d32f2f'], flat:['Estable','#8a6d1f'], new:['Nueva','#2f6f9f'], lost:['Sin ventas este año','#7d6f73']};
 function computeFam(fdIn) {
   const fd = fdIn != null ? fdIn : dimOf('familia'); if (fd < 0) return null;
-  const c = D.cols, n = c.s.length, X = c.x, fl = filterList(fd), am = activeMonths(), hasB = S.B >= 0, nv = D.dims[fd].values.length;
+  const c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths(), hasB = S.B >= 0, nv = D.dims[fd].values.length;
   const T = new Float64Array(nv * 14), MON = new Float64Array(nv * 52), CL = new Map(), CLT = new Map(), SK = new Map(), fullB = new Float64Array(nv);
   const skd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo');
   rows: for (let i = 0; i < n; i++) {
@@ -1896,7 +1897,7 @@ function famFichaHtml(q) {
   if (cur == null || !L.some(x => x.v === cur)) cur = S.fsel[FK] = L.slice().sort((a, b) => b.casA - a.casA)[0].v;
   if (FK === 'familia') S.fam = cur;
   const famD = dimOf('familia'), agD = dimOf('ag de ventas'), FAMS = new Set(), AG = new Map();
-  const me = L.find(x => x.v === cur), fd = q.fd, hasB = q.hasB, c = D.cols, n = c.s.length, X = c.x, fl = filterList(fd), am = activeMonths();
+  const me = L.find(x => x.v === cur), fd = q.fd, hasB = q.hasB, c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths();
   const chd = dimOf('canal'), mkd = dimOf('marca'), skd = q.skd, CH = new Map(), SK = new Map(), CLI = new Map(), MK = new Set(), bm = [0, 0];
   const add = (map, key, sd, cas, fn) => { let a = map.get(key); if (!a) { a = [0, 0, 0, 0]; map.set(key, a); } a[sd] += cas; a[sd + 2] += fn; };
   rows: for (let i = 0; i < n; i++) {
@@ -1915,7 +1916,8 @@ function famFichaHtml(q) {
   const est = FAM_EST[me.est];
   const rT = compute(), CT0 = tval(rT, 'totcli', 0), CT1 = hasB ? tval(rT, 'totcli', 1) : NaN;
   const TKA = tval(rT, 'cas', 0), TKB = hasB ? tval(rT, 'cas', 1) : NaN, TFA = tval(rT, 'fn', 0), TMA = tval(rT, 'mb', 0);
-  const kp = [['CAS', me.casA, me.casB, 'int', 'cas'], ['Peso en CAS', TKA ? me.casA / TKA : NaN, TKB ? me.casB / TKB : NaN, 'pct', 'mg', `del total de la compañía (${fmt(TKA, 'int')} CAS)`], ['CAS por comprador', me.cliA ? me.casA / me.cliA : NaN, me.cliB ? me.casB / me.cliB : NaN, 'int', 'cas', 'promedio por cliente que compró'], ['Compradores', me.cliA, me.cliB, 'int', 'cli', 'clientes que compraron la familia'], ['Cobertura', me.cliA / CT0, me.cliB / CT1, 'pct', 'mg', `${fmt(me.cliA, 'int')} de ${fmt(CT0, 'int')} clientes de la cartera`], ['Facturación', me.fnA, null, 'money', 'fn', `${TFA ? nf1.format(me.fnA / TFA * 100) + ' %' : '—'} del total de la compañía <span class="nw">($ ${fmtS(TFA, 'money')})</span>`], ['Margen', me.mbA, null, 'money', 'fn', `${isFinite(me.mgA) ? nf1.format(me.mgA * 100) + ' % de margen · ' : ''}${TMA ? nf1.format(me.mbA / TMA * 100) + ' %' : '—'} del total de la compañía <span class="nw">($ ${fmtS(TMA, 'money')})</span>`]].map(([t, a, b, kk, dm, x]) => { const d = delta(a, hasB ? b : null, dm); return `<div class="fk"><span class="t">${t}</span><span class="v num">${kk === 'money' ? '$ ' + fmtS(a, kk) : fmt(a, kk)}</span>${hasB && b != null ? `<span class="c"><span class="d ${d.c}">${d.t}</span> <span class="flat">vs ${fmt(b, kk)}</span></span>` : ''}${typeof x === 'string' ? `<span class="c"><span class="flat">${x}</span></span>` : ''}</div>`; }).join('');
+  const TLB = [...S.f.values()].some(x => x.size) ? 'del total con los filtros de arriba' : 'del total de la compañía';
+  const kp = [['CAS', me.casA, me.casB, 'int', 'cas'], ['Peso en CAS', TKA ? me.casA / TKA : NaN, TKB ? me.casB / TKB : NaN, 'pct', 'mg', `${TLB} (${fmt(TKA, 'int')} CAS)`], ['CAS por comprador', me.cliA ? me.casA / me.cliA : NaN, me.cliB ? me.casB / me.cliB : NaN, 'int', 'cas', 'promedio por cliente que compró'], ['Compradores', me.cliA, me.cliB, 'int', 'cli', 'clientes que compraron la familia'], ['Cobertura', me.cliA / CT0, me.cliB / CT1, 'pct', 'mg', `${fmt(me.cliA, 'int')} de ${fmt(CT0, 'int')} clientes de la cartera`], ['Facturación', me.fnA, null, 'money', 'fn', `${TFA ? nf1.format(me.fnA / TFA * 100) + ' %' : '—'} ${TLB} <span class="nw">($ ${fmtS(TFA, 'money')})</span>`], ['Margen', me.mbA, null, 'money', 'fn', `${isFinite(me.mgA) ? nf1.format(me.mgA * 100) + ' % de margen · ' : ''}${TMA ? nf1.format(me.mbA / TMA * 100) + ' %' : '—'} ${TLB} <span class="nw">($ ${fmtS(TMA, 'money')})</span>`]].map(([t, a, b, kk, dm, x]) => { const d = delta(a, hasB ? b : null, dm); return `<div class="fk"><span class="t">${t}</span><span class="v num">${kk === 'money' ? '$ ' + fmtS(a, kk) : fmt(a, kk)}</span>${hasB && b != null ? `<span class="c"><span class="d ${d.c}">${d.t}</span> <span class="flat">vs ${fmt(b, kk)}</span></span>` : ''}${typeof x === 'string' ? `<span class="c"><span class="flat">${x}</span></span>` : ''}</div>`; }).join('');
   const chRows = [...CH].map(([v, a]) => ({v, a: a[0], b: a[1]})).filter(x => x.a || x.b).sort((p, r) => r.a - p.a), chMax = Math.max(...chRows.map(x => Math.max(x.a, x.b)), 1);
   const sk = [...SK].map(([v, a]) => ({v, a: a[0], b: a[1]})), skCur = sk.filter(x => x.a > 0).sort((p, r) => r.a - p.a);
   const cl = [...CLI].map(([v, a]) => ({v, a: a[0], b: a[1]})), clTop = cl.filter(x => x.a > 0).sort((p, r) => r.a - p.a), clLost = hasB ? cl.filter(x => x.b > 0 && x.a <= 0).sort((p, r) => r.b - p.b) : [];
@@ -2039,8 +2041,8 @@ function mxCompute() {
   const fams = new Map(), agT = new Map(), tot = mxNew(), cT = mxNew(), opt = {fam: new Set(), sku: new Set(), ag: new Set()};
   rows: for (let i = 0; i < n; i++) {
     if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
-    mxAdd(cT, X, i);
     for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
+    mxAdd(cT, X, i);
     const fv = c.d[fd][i], sv = c.d[sd][i], av = c.d[ad][i];
     opt.fam.add(fv); if (!F.fam.size || F.fam.has(fv)) opt.sku.add(sv); opt.ag.add(av);
     if (F.fam.size && !F.fam.has(fv)) continue; if (F.sku.size && !F.sku.has(sv)) continue; if (F.ag.size && !F.ag.has(av)) continue;
@@ -2093,7 +2095,7 @@ function mxHtml() {
   <div class="mxbar">${mxDD('fam', 'Familia', [...opt.fam], fd)}${mxDD('sku', 'SKU', [...opt.sku], sd)}${mxDD('ag', dimName(ad), [...opt.ag], ad)}<button class="link" data-mxclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button>
   <span class="mxsp"></span>
   <button class="link" data-mxopen="all">Expandir todo</button><button class="link" data-mxopen="none">Contraer todo</button></div>
-  <div class="fks f7" style="margin-top:12px">${kp}${[['Peso en facturación', tot[2], cT[2], 'money'], ['Peso en CAS', tot[5], cT[5], 'cas'], ['Peso en margen', tot[2] - tot[6], cT[2] - cT[6], 'money']].map(([l, a, b, u]) => `<div class="fk"><span class="t">${l}</span><span class="v num">${b ? nf1.format(a / b * 100) + ' %' : '—'}</span><span class="c">${u === 'cas' ? nf0.format(a) + ' CAS' : '$ ' + fmtS(a, 'money')} de <span class="nw">${u === 'cas' ? nf0.format(b) + ' CAS' : '$ ' + fmtS(b, 'money')}</span> (total compañía)</span></div>`).join('')}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
+  <div class="fks f7" style="margin-top:12px">${kp}${[['Peso en facturación', tot[2], cT[2], 'money'], ['Peso en CAS', tot[5], cT[5], 'cas'], ['Peso en margen', tot[2] - tot[6], cT[2] - cT[6], 'money']].map(([l, a, b, u]) => `<div class="fk"><span class="t">${l}</span><span class="v num">${b ? nf1.format(a / b * 100) + ' %' : '—'}</span><span class="c">${u === 'cas' ? nf0.format(a) + ' CAS' : '$ ' + fmtS(a, 'money')} de <span class="nw">${u === 'cas' ? nf0.format(b) + ' CAS' : '$ ' + fmtS(b, 'money')}</span> (${[...S.f.values()].some(x => x.size) ? 'total con los filtros de arriba' : 'total compañía'})</span></div>`).join('')}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
   ${fams.size ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
   <p class="note">Verde = mejor que el promedio de la columna, rojo = peor (en descuento, menos descuento es mejor). Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: Descuento = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta. Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
 }
@@ -2546,8 +2548,8 @@ function buyList() {
   if (cliDim < 0 || !D) return null;
   const now = new Date(), cmn = now.getMonth() + 1, cm = cmn >= 7 ? cmn - 6 : cmn + 6, fy = (cmn >= 7 ? now.getFullYear() : now.getFullYear() - 1) % 100;
   const ai = D.seasons.findIndex(x => +x.code.slice(0, 2) === fy); if (ai < 0) return null;
-  const sv = {A: S.A, B: S.B, f: S.f, months: S.months, period: S.period, extra: S.extra};
-  S.A = ai; S.B = D.seasons.findIndex(x => +x.code.slice(0, 2) === fy - 1); S.f = new Map(); S.months = new Set(); S.period = 'fy'; S.extra = new Set();
+  const sv = {A: S.A, B: S.B, months: S.months, period: S.period, extra: S.extra};
+  S.A = ai; S.B = D.seasons.findIndex(x => +x.code.slice(0, 2) === fy - 1); S.months = new Set(); S.period = 'fy'; S.extra = new Set();
   let r; try { r = compute(); } finally { Object.assign(S, sv); }
   const hasB = S.B >= 0 && r.cliCas.length > 1, offB = 12, nc = r.exA.length;
   const mlab = t => { const k = t - 1, yy = fy + Math.floor(k / 12), mo = ((k % 12) + 12) % 12 + 1; return MESL[mo - 1] + ' ' + String(mo <= 6 ? yy : yy + 1).padStart(2, '0'); };
@@ -2573,7 +2575,7 @@ function buyAlertHtml() {
   const q = nrm(st.q || ''), rows = all.filter(x => (!st.ge || x.ge === st.ge) && (!st.ag || x.ag === st.ag) && (!q || nrm(D.dims[cliDim].values[x.i]).includes(q)));
   S._buyRows = rows;
   const casD = L.due.reduce((t, x) => t + x.avg, 0), casL = L.late.reduce((t, x) => t + x.avg, 0);
-  return `<div class="bban"><div class="bbell">🔔</div><div class="btx"><div class="bk">¡Atención! · Alerta de compras</div><div class="bt"><b>${nf0.format(L.due.length)} clientes</b> deberían comprar en ${esc(L.mes)}</div><div class="bs">Según cada cuántos meses compra cada cliente, y que todavía no compraron este mes. Tocá un cliente para ver su ficha.</div></div></div>
+  return `<div class="bban"><div class="bbell">🔔</div><div class="btx"><div class="bk">¡Atención! · Alerta de compras</div><div class="bt"><b>${nf0.format(L.due.length)} clientes</b> deberían comprar en ${esc(L.mes)}</div><div class="bs">${[...S.f.values()].some(x => x.size) ? '<b>Con los filtros de arriba.</b> ' : ''}Según cada cuántos meses compra cada cliente, y que todavía no compraron este mes. Tocá un cliente para ver su ficha.</div></div></div>
   <div class="btiles"><button class="btile ${st.tab === 'due' ? 'on' : ''}" data-bt="due"><span class="bl">Le toca este mes</span><span class="bn">${nf0.format(L.due.length)}</span><span class="bc">${fmt(casD, 'int')} CAS esperados</span></button><button class="btile late ${st.tab === 'late' ? 'on' : ''}" data-bt="late"><span class="bl">Atrasados · le tocaba en los últimos 2 meses</span><span class="bn">${nf0.format(L.late.length)}</span><span class="bc">${fmt(casL, 'int')} CAS sin comprar</span></button></div>
   <div class="pvbar"><select data-bf="ge"><option value="">Todas las gerencias</option>${ges.map(g => `<option${st.ge === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><select data-bf="ag"><option value="">Todos los agentes</option>${ags.map(g => `<option${st.ag === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><input class="bq" type="search" placeholder="Buscar cliente…" value="${esc(st.q)}" autocomplete="off"><button class="btn" data-bx="1">Descargar Excel</button></div>
   ${(() => {
@@ -2594,7 +2596,7 @@ function buyAlertHtml() {
 }
 function openBuyAlert() { S._buy = buyList(); const d = $('buyDlg'); if (!S._buy || !d) return; d.querySelector('.box').innerHTML = buyAlertHtml(); d.classList.add('open'); }
 function buyAlertInit() {
-  let L; try { L = buyList(); } catch (e) { return; } S._buy = L;
+  let L; try { L = buyList(); } catch (e) { return; } S._buy = L; S._buyKey = JSON.stringify([...S.f].filter(([k, v]) => v.size).map(([k, v]) => [k, [...v].sort()]));
   const b = $('buyBtn'); if (b) { const n = L ? L.due.length + L.late.length : 0; b.hidden = !n; b.textContent = `🔔 Para comprar en ${L ? L.mes : ''} (${L ? L.due.length : 0})`; }
   if (!L || !(L.due.length + L.late.length) || S._buyShown) return; S._buyShown = true;
   let off = ''; try { off = localStorage.getItem('dash-buy-off') || ''; } catch (e) {}
