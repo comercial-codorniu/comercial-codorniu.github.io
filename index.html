@@ -327,7 +327,7 @@ body.tab-fam{--hb1:#1d2a12;--hb2:#2a3b1a;--hb3:#344a20;--hbar:#16200d;--hk:#2a3b
 
 .cd{color:var(--mute);font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}
 .fks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}@media(max-width:900px){.fks{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.fk{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.fk{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;gap:2px;align-content:start}.fk .c .nw{white-space:nowrap}
 .fk .t{font-size:13px;color:var(--mute)}
 .fk .v{font-size:22px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
 .fk .c{font-size:13px}
@@ -1440,12 +1440,13 @@ function fichaHtml(q) {
   const cmpLine = (v, suf, txt, inv) => `<span class="c"><span class="d ${cls(v, inv)}">${sg(v, suf)}</span> <span class="flat">${txt}</span></span>`, note = t => `<span class="c"><span class="flat">${t}</span></span>`;
   const kA = k => val(tot, k, 0), casA0 = kA('cas'), casB0 = hasB ? val(tot, 'cas', 7) : NaN, fnA0 = kA('fn'), mg0 = kA('mg'), ppc0 = kA('ppc'), dsc0 = kA('dsc');
   const avgMg = TF ? TC / TF : NaN, avgP = TK ? TF / TK : NaN, avgD = TV ? TD / TV : NaN;
+  const NB = q.list.reduce((t, x) => t + (x.casA > 0 ? 1 : 0), 0), avgC = NB ? TK / NB : NaN, xC = isFinite(avgC) && avgC ? casA0 / avgC : NaN;
   const cards = [
-    ['CAS', fmt(casA0, 'int'), `<span class="c"><b>${TK ? nf1.format(casA0 / TK * 100) : '—'} %</b>&nbsp;<span class="flat">del total</span></span>` + note(`Compañía: ${fmt(TK, 'int')} CAS${hasB && casB0 ? ' · vs ' + esc(sL(S.B)) + ': ' + sg((casA0 / casB0 - 1) * 100, ' %') : ''}`)],
-    ['Facturación neta', fmt(fnA0, 'money'), `<span class="c"><b>${TF ? nf1.format(fnA0 / TF * 100) : '—'} %</b>&nbsp;<span class="flat">del total</span></span>` + note(`Compañía: ${fmt(TF, 'money')}`)],
-    ['Precio neto por CAS', fmt(ppc0, 'unit'), cmpLine(isFinite(ppc0) && avgP ? (ppc0 / avgP - 1) * 100 : NaN, ' %', 'vs promedio compañía') + note(`Promedio: ${isFinite(avgP) ? fmt(avgP, 'unit') : '—'}`)],
-    ['Margen comercial', fmt(mg0, 'pct'), cmpLine(isFinite(mg0) && isFinite(avgMg) ? (mg0 - avgMg) * 100 : NaN, ' pp', 'vs promedio compañía') + note(`Promedio: ${isFinite(avgMg) ? fmt(avgMg, 'pct') : '—'}`)],
-    ['DTO promedio', fmt(dsc0, 'pct'), cmpLine(isFinite(dsc0) && isFinite(avgD) ? (dsc0 - avgD) * 100 : NaN, ' pp', 'vs promedio compañía', true) + note(`Promedio: ${isFinite(avgD) ? fmt(avgD, 'pct') : '—'}`)]];
+    ['CAS', fmt(casA0, 'int'), (hasB ? cmpLine(casB0 ? (casA0 / casB0 - 1) * 100 : NaN, ' %', `vs ${esc(sL(S.B))} (${fmt(casB0, 'int')})`) : '') + `<span class="c"><span class="d ${isFinite(xC) ? (xC >= 1 ? 'up' : 'down') : 'flat'}">${isFinite(xC) ? nf1.format(xC) + ' veces' : '—'}</span> <span class="flat">el promedio por cliente (${isFinite(avgC) ? fmt(avgC, 'int') : '—'})</span></span>`],
+    ['Facturación neta', fmt(fnA0, 'money'), `<span class="c"><b>${TF ? nf1.format(fnA0 / TF * 100) : '—'} %</b>&nbsp;<span class="flat">del total <span class="nw">(${fmt(TF, 'money')})</span></span></span>`],
+    ['Precio neto por CAS', fmt(ppc0, 'unit'), cmpLine(isFinite(ppc0) && avgP ? (ppc0 / avgP - 1) * 100 : NaN, ' %', `vs promedio compañía <span class="nw">(${isFinite(avgP) ? fmt(avgP, 'unit') : '—'})</span>`)],
+    ['Margen comercial', fmt(mg0, 'pct'), cmpLine(isFinite(mg0) && isFinite(avgMg) ? (mg0 - avgMg) * 100 : NaN, ' pp', `vs promedio compañía <span class="nw">(${isFinite(avgMg) ? fmt(avgMg, 'pct') : '—'})</span>`)],
+    ['DTO promedio', fmt(dsc0, 'pct'), cmpLine(isFinite(dsc0) && isFinite(avgD) ? (dsc0 - avgD) * 100 : NaN, ' pp', `vs promedio compañía <span class="nw">(${isFinite(avgD) ? fmt(avgD, 'pct') : '—'})</span>`, true)]];
   const kp = cards.map(([l, v, c2]) => `<div class="fk"><span class="t">${esc(l)}</span><span class="v num">${v}</span>${c2}</div>`).join('');
   const famRows = [...FM].map(([v, a]) => ({v, a: a[0], b: a[1]})).filter(x => x.a || x.b).sort((p, q2) => q2.a - p.a);
   const fmax = Math.max(...famRows.map(x => Math.max(x.a, x.b)), 1);
@@ -1455,7 +1456,7 @@ function fichaHtml(q) {
   const months = D.seasons[S.A].months.length;
   const mrow = (sd, lbl) => `<div class="mrow"><span class="lbl">${esc(lbl)}</span>${MES.map((l, i) => `<span class="md ${bm[sd] & (1 << (i + 1)) ? 'on' + (sd ? ' b' : '') : ''}" title="${MESL[i]}">${l}</span>`).join('')}</div>`;
   const opts = q.list.slice().sort((p, q2) => q2.fnA - p.fnA).map(x => { const raw = D.dims[cliDim].values[x.ci], cd = code(raw); return `<option value="${esc(cd ? cd + ' · ' + clean(raw) : clean(raw))}">`; }).join('');
-  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, TV, TD, MON, famRows, skRows, hasB, fam, sku, cur, lost, nw}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
+  S._fxd = {ci, name, info, tagDims, me, tot, TF, TC, TK, TV, TD, NB, MON, famRows, skRows, hasB, fam, sku, cur, lost, nw}; S._ficha = MON; if (S.fxCli !== ci) { S.fxAll = {}; S.fxCli = ci; }
   const more = (k, len) => len <= 10 ? '' : `<button class="link" data-fx="${k}" style="margin-top:8px">${S.fxAll[k] ? 'Ver menos' : 'Ver los ' + nf0.format(len) + ' (' + nf0.format(len - 10) + ' más)'}</button>`;
   return `<div class="hd"><div><h2>Ficha del cliente</h2><p class="sub">Escribí el nombre o el código del cliente para buscar. También podés hacer clic en cualquier cliente del tablero.</p></div><div class="ac"><input type="search" id="cliSearch" class="srch" placeholder="Buscar por código o nombre…" autocomplete="off" aria-label="Buscar cliente"><div class="sugg" id="sugg" hidden></div></div></div>
   <div class="fhead"><div>${(() => { const st = info['estado'] ? nrm(info['estado']) : ''; const E = {'activo':['Cliente regular','#2f6f9f'], 'nuevo':['Cliente nuevo','#178a50'], 'dejo de comprar':['Dejó de comprar','#d32f2f'], 'inactivo':['Cliente inactivo','#7d6f73']}[st]; return E ? `<span class="stb" style="background:${E[1]}">${E[0]}</span>` : info['estado'] ? `<span class="stb" style="background:#7d6f73">${esc(clean(info['estado']))}</span>` : ''; })()}<h3>${code(D.dims[cliDim].values[ci]) ? `<span class="cdh">${esc(code(D.dims[cliDim].values[ci]))}</span>` : ''}${esc(name)}</h3><div class="tags">${tagDims.map(([k]) => info[k] ? `<span class="tag">${esc(LABEL[k] || D.dims[dimOf(k)].name)}: <b>${esc(clean(info[k]))}</b></span>` : '').join('')}${me && me.abc !== '–' ? `<span class="tag abc" style="background:${ABC_COL[me.abc]}">Cliente ${me.abc}${me.rank ? ' · puesto ' + me.rank : ''}</span>` : ''}</div></div>
@@ -1585,17 +1586,17 @@ function fichaExport() {
   put(r, 0, NC - 1, 'INDICADORES', S0.sec); heights[r] = 20; r++; heights[r] = 6; r++;
   const fks = [...sec.querySelectorAll('.fks .fk')], spans = [[0, 2], [3, 5], [6, 8], [9, 10], [11, 12]];
   const cardRow = r, d0 = cardRow + 7;
-  const cA = val(tot, 'cas', 0), cB = hasB ? (() => { let t = 0; am.forEach(m => t += MON[1][m]); return t; })() : 0, fA = val(tot, 'fn', 0), ccA = val(tot, 'cc', 0), vbA = val(tot, 'vb', 0), dsA = tot[MI.desc], {TF, TC, TK, TV, TD} = F;
+  const cA = val(tot, 'cas', 0), cB = hasB ? (() => { let t = 0; am.forEach(m => t += MON[1][m]); return t; })() : 0, fA = val(tot, 'fn', 0), ccA = val(tot, 'cc', 0), vbA = val(tot, 'vb', 0), dsA = tot[MI.desc], {TF, TC, TK, TV, TD, NB} = F;
   // filas de base (en este orden): la posición de cada una se usa en las fórmulas
-  const BK = ['casA', 'casB', 'fn', 'cc', 'vb', 'ds', 'TK', 'TF', 'TC', 'TV', 'TD'], G7 = k => A1(d0 + BK.indexOf(k), 6), g = G7;
+  const BK = ['casA', 'casB', 'fn', 'cc', 'vb', 'ds', 'TK', 'NB', 'TF', 'TC', 'TV', 'TD'], G7 = k => A1(d0 + BK.indexOf(k), 6), g = G7;
   const yBt = hasB ? yB : '';
   const iff = (cond, expr) => `IF(${cond},${expr},"")`;
   const cardDefs = [
-    {l: 'CAS', v: Fm(g('casA'), cA), f: '#,##0', l1: Fm(iff(`${g('TK')}<>0`, `${g('casA')}/${g('TK')}`), TK ? cA / TK : ''), f1: '0.0% "del total"', c1: W, l2: Fm(g('TK'), TK), f2: '"Compañía: "#,##0" CAS"'},
-    {l: 'FACTURACIÓN NETA', v: Fm(g('fn'), fA), f: '"$ "#,##0,," M"', l1: Fm(iff(`${g('TF')}<>0`, `${g('fn')}/${g('TF')}`), TF ? fA / TF : ''), f1: '0.0% "del total"', c1: W, l2: Fm(g('TF'), TF), f2: '"Compañía: $ "#,##0,," M"'},
-    {l: 'PRECIO NETO POR CAS', v: Fm(iff(`${g('casA')}<>0`, `${g('fn')}/${g('casA')}`), cA ? fA / cA : ''), f: '"$ "#,##0', l1: Fm(iff(`AND(${g('casA')}<>0,${g('TK')}<>0,${g('TF')}<>0)`, `(${g('fn')}/${g('casA')})/(${g('TF')}/${g('TK')})-1`), cA && TK && TF ? (fA / cA) / (TF / TK) - 1 : ''), f1: '+0.0% "vs promedio compañía";-0.0% "vs promedio compañía"', c1: cA && TK && TF ? (fA / cA >= TF / TK ? GR : RD) : G, l2: Fm(iff(`${g('TK')}<>0`, `${g('TF')}/${g('TK')}`), TK ? TF / TK : ''), f2: '"Promedio: $ "#,##0'},
-    {l: 'MARGEN COMERCIAL', v: Fm(iff(`${g('fn')}<>0`, `${g('cc')}/${g('fn')}`), fA ? ccA / fA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('fn')}<>0,${g('TF')}<>0)`, `(${g('cc')}/${g('fn')}-${g('TC')}/${g('TF')})*100`), fA && TF ? (ccA / fA - TC / TF) * 100 : ''), f1: '+0.0" pp vs promedio compañía";-0.0" pp vs promedio compañía"', c1: fA && TF ? (ccA / fA >= TC / TF ? GR : RD) : G, l2: Fm(iff(`${g('TF')}<>0`, `${g('TC')}/${g('TF')}`), TF ? TC / TF : ''), f2: '"Promedio: "0.0%'},
-    {l: 'DTO PROMEDIO', v: Fm(iff(`${g('vb')}<>0`, `${g('ds')}/${g('vb')}`), vbA ? dsA / vbA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('vb')}<>0,${g('TV')}<>0)`, `(${g('ds')}/${g('vb')}-${g('TD')}/${g('TV')})*100`), vbA && TV ? (dsA / vbA - TD / TV) * 100 : ''), f1: '+0.0" pp vs promedio compañía";-0.0" pp vs promedio compañía"', c1: vbA && TV ? (dsA / vbA <= TD / TV ? GR : RD) : G, l2: Fm(iff(`${g('TV')}<>0`, `${g('TD')}/${g('TV')}`), TV ? TD / TV : ''), f2: '"Promedio: "0.0%'}];
+    {l: 'CAS', v: Fm(g('casA'), cA), f: '#,##0', l1: hasB ? Fm(iff(`${g('casB')}>0`, `${g('casA')}/${g('casB')}-1`), cB > 0 ? cA / cB - 1 : '') : '', f1: `+0.0% "vs ${yBt}";-0.0% "vs ${yBt}"`, c1: cB > 0 ? (cA >= cB ? GR : RD) : G, l2: Fm(iff(`AND(${g('TK')}<>0,${g('NB')}<>0)`, `${g('casA')}/(${g('TK')}/${g('NB')})`), TK && NB ? cA / (TK / NB) : ''), f2: '0.0" veces el promedio por cliente"'},
+    {l: 'FACTURACIÓN NETA', v: Fm(g('fn'), fA), f: '"$ "#,##0,," M"', l1: Fm(iff(`${g('TF')}<>0`, `${g('fn')}/${g('TF')}`), TF ? fA / TF : ''), f1: '0.0% "del total"', c1: W, l2: Fm(g('TF'), TF), f2: '"Total: $ "#,##0,," M"'},
+    {l: 'PRECIO NETO POR CAS', v: Fm(iff(`${g('casA')}<>0`, `${g('fn')}/${g('casA')}`), cA ? fA / cA : ''), f: '"$ "#,##0', l1: Fm(iff(`AND(${g('casA')}<>0,${g('TK')}<>0,${g('TF')}<>0)`, `(${g('fn')}/${g('casA')})/(${g('TF')}/${g('TK')})-1`), cA && TK && TF ? (fA / cA) / (TF / TK) - 1 : ''), f1: '+0.0% "vs promedio compañía";-0.0% "vs promedio compañía"', c1: cA && TK && TF ? (fA / cA >= TF / TK ? GR : RD) : G, l2: Fm(iff(`${g('TK')}<>0`, `${g('TF')}/${g('TK')}`), TK ? TF / TK : ''), f2: '"($ "#,##0")"'},
+    {l: 'MARGEN COMERCIAL', v: Fm(iff(`${g('fn')}<>0`, `${g('cc')}/${g('fn')}`), fA ? ccA / fA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('fn')}<>0,${g('TF')}<>0)`, `(${g('cc')}/${g('fn')}-${g('TC')}/${g('TF')})*100`), fA && TF ? (ccA / fA - TC / TF) * 100 : ''), f1: '+0.0" pp vs promedio compañía";-0.0" pp vs promedio compañía"', c1: fA && TF ? (ccA / fA >= TC / TF ? GR : RD) : G, l2: Fm(iff(`${g('TF')}<>0`, `${g('TC')}/${g('TF')}`), TF ? TC / TF : ''), f2: '"("0.0%")"'},
+    {l: 'DTO PROMEDIO', v: Fm(iff(`${g('vb')}<>0`, `${g('ds')}/${g('vb')}`), vbA ? dsA / vbA : ''), f: '0.0%', l1: Fm(iff(`AND(${g('vb')}<>0,${g('TV')}<>0)`, `(${g('ds')}/${g('vb')}-${g('TD')}/${g('TV')})*100`), vbA && TV ? (dsA / vbA - TD / TV) * 100 : ''), f1: '+0.0" pp vs promedio compañía";-0.0" pp vs promedio compañía"', c1: vbA && TV ? (dsA / vbA <= TD / TV ? GR : RD) : G, l2: Fm(iff(`${g('TV')}<>0`, `${g('TD')}/${g('TV')}`), TV ? TD / TV : ''), f2: '"("0.0%")"'}];
   const cardB = (top, bot) => ({l: ['thick', WH], r: ['thick', WH], ...(top ? {t: ['medium', W]} : {}), ...(bot ? {b: ['thin', LN]} : {})});
   cardDefs.forEach((cd2, n) => { const [a, b] = spans[n];
     put(r, a, b, cd2.l, {font: {b: 1, sz: 8, c: G}, fill: PK, border: cardB(1, 0), al: {indent: 1}});
@@ -1615,6 +1616,7 @@ function fichaExport() {
     ['Venta bruta del cliente', vbA, '"$ "#,##0', ''],
     ['Descuentos del cliente', dsA, '"$ "#,##0', 'DTO promedio = Descuentos ÷ Venta bruta'],
     ['CAS compañía (todos los clientes)', TK, '#,##0', 'Respeta los filtros del dashboard'],
+    ['Clientes compradores compañía', NB, '#,##0', 'CAS promedio por cliente = CAS compañía ÷ compradores'],
     ['Facturación neta compañía', TF, '"$ "#,##0', ''],
     ['Contribución comercial compañía', TC, '"$ "#,##0', ''],
     ['Venta bruta compañía', TV, '"$ "#,##0', ''],
