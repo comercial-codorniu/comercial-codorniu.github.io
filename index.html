@@ -1922,10 +1922,10 @@ function famHeatHtml(q) {
   if (!hasB) return `<h2>Variación interanual por familia</h2><p class="empty">Elegí una temporada para comparar.</p>`;
   const g = (v, sd, m) => q.MON[((v * 2 + sd) * 13 + m) * 2];
   const col = (a, b) => { if (!b) return a > 0 ? 'background:#178a50;color:#fff' : ''; const p = (a - b) / Math.abs(b), t = Math.min(1, Math.abs(p) / .5); return `background:${p >= 0 ? `rgba(23,138,80,${.25 + .75 * t})` : `rgba(211,47,47,${.25 + .75 * t})`};color:${t < .35 ? 'var(--ink)' : '#fff'}`; };
-  const cell = (a, b, attr) => { if (!a && !b) return `<td class="hc" ${attr}>·</td>`; const d = delta(a, b, 'cas'); return `<td class="hc" style="${col(a, b)}" ${attr} title="${esc(sL(S.A))}: ${fmt(a, 'int')} · ${esc(sL(S.B))}: ${fmt(b, 'int')}">${!b ? 'nuevo' : d.t}</td>`; };
+  const cell = (a, b, attr) => { if (!a && !b) return `<td class="hc" ${attr}>·</td>`; const d = delta(a, b, 'cas'); return `<td class="hc" style="${col(a, b)}" ${attr} data-fa="${a}" data-fb="${b}">${!b ? 'nuevo' : d.t}</td>`; };
   const tot = (sd, m) => L.reduce((s, x) => s + g(x.v, sd, m), 0);
   return `<h2>Variación interanual por familia</h2><p class="sub">CAS de ${esc(sL(S.A))} contra ${esc(sL(S.B))}, mes por mes. Verde creció, rojo cayó. Pasá el mouse para ver los valores; clic en una familia para ver su ficha.</p>
-  <div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(m => `<th>${MES[m - 1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${L.map(x => `<tr><th data-fam="${x.v}" style="cursor:pointer">${esc(x.name)}</th>${cols.map(m => cell(g(x.v, 0, m), g(x.v, 1, m), '')).join('')}${cell(x.casA, x.casB, '')}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${cols.map(m => cell(tot(0, m), tot(1, m), '')).join('')}${cell(q.list.reduce((s, x) => s + x.casA, 0), q.list.reduce((s, x) => s + x.casB, 0), '')}</tr></tfoot></table></div>`;
+  <div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(m => `<th>${MES[m - 1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${L.map(x => `<tr><th data-fam="${x.v}" style="cursor:pointer">${esc(x.name)}</th>${cols.map(m => cell(g(x.v, 0, m), g(x.v, 1, m), `data-fh="${esc(x.name)}" data-mo="${m}"`)).join('')}${cell(x.casA, x.casB, `data-fh="${esc(x.name)}" data-mo="0"`)}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${cols.map(m => cell(tot(0, m), tot(1, m), `data-fh="Total" data-mo="${m}"`)).join('')}${cell(q.list.reduce((s, x) => s + x.casA, 0), q.list.reduce((s, x) => s + x.casB, 0), 'data-fh="Total" data-mo="0"')}</tr></tfoot></table></div>`;
 }
 function famListHtml(q) {
   const hasB = q.hasB, qn = nrm(S.famQ || ''), sk = S.famSort;
@@ -2178,13 +2178,15 @@ $('app').addEventListener('change', e => { if (e.target.dataset && e.target.data
 $('app').addEventListener('pointermove', e => {
   const dot = e.target.closest('circle[data-ci]');
   if (dot && S._sc) { const p = S._sc.get(+dot.dataset.ci); if (p) showTip(e, `<b>${esc(clean(D.dims[cliDim].values[p.ci]))}</b><div class="r"><span>${esc(sL(S.A))}</span><span>${fmt(p.fnA, 'money')}</span></div><div class="r"><span>${esc(sL(S.B))}</span><span>${fmt(p.fnB, 'money')}</span></div><div class="r"><span>Variación</span><span>${delta(p.fnA, p.fnB, 'fn').t}</span></div><div class="r"><span>Clase</span><span>${p.abc}</span></div><div style="opacity:.7;margin-top:4px">Clic para ver su ficha</div>`); return; }
+  const fcell = e.target.closest('td[data-fh]');
+  if (fcell && fcell.dataset.fa != null) { const mo = +fcell.dataset.mo, a = +fcell.dataset.fa, b = +fcell.dataset.fb, d = delta(a, b, 'cas'); showTip(e, `<b>${esc(fcell.dataset.fh)} · ${mo ? MESL[mo - 1] : 'total del período'}</b><div class="r"><span>${esc(sL(S.A))}</span><span>${fmt(a, 'int')} CAS</span></div><div class="r"><span>${esc(sL(S.B))}</span><span>${fmt(b, 'int')} CAS</span></div><div class="r"><span>Variación</span><span>${!b ? (a ? 'nuevo' : '—') : d.t || '—'}</span></div>`); return; }
   const hcell = e.target.closest('td[data-hv],td[data-tot]');
   if (hcell && hcell.dataset.a != null) { const M = MET[S.heatMetric], hv = +hcell.dataset.hv, mo = +hcell.dataset.mo, a = +hcell.dataset.a, b = hcell.dataset.b != null ? +hcell.dataset.b : NaN, d = delta(a, b, S.heatMetric); const tot = hcell.dataset.tot; showTip(e, `<b>${tot ? 'Total' : esc(clean(D.dims[S.heat].values[hv]))} · ${mo ? MESL[mo - 1] : 'total del período'}</b><div class="r"><span>${esc(sL(S.A))}</span><span>${fmt(a, M.k)}</span></div>${S.B >= 0 ? `<div class="r"><span>${esc(sL(S.B))}</span><span>${fmt(b, M.k)}</span></div><div class="r"><span>Variación</span><span>${d.t || '—'}</span></div>` : ''}${tot ? '' : '<div style="opacity:.7;margin-top:4px">Clic para filtrar</div>'}`); return; }
   const b = e.target.closest('.mixbar button'); if (!b || !S._mix) return;
   const {top, T, m, SD} = S._mix, x = top[+b.dataset.j], M = MET[m], name = x.i < 0 ? 'Otros' : clean(D.dims[S.mix].values[x.i]);
   showTip(e, `<b>${esc(name)}</b>` + SD.map((si, sd) => `<div class="r"><span>${esc(sL(si))}</span><span>${fmt(x.v[sd], M.k)} · ${nf1.format(T[sd] ? x.v[sd] / T[sd] * 100 : 0)} %</span></div>`).join('') + (x.i >= 0 ? '<div style="opacity:.7;margin-top:4px">Clic para filtrar</div>' : ''));
 });
-$('app').addEventListener('pointerout', e => { if (e.target.closest('.mixbar button,td[data-hv],td[data-tot],circle[data-ci]')) hideTip(); });
+$('app').addEventListener('pointerout', e => { if (e.target.closest('.mixbar button,td[data-hv],td[data-tot],td[data-fh],circle[data-ci]')) hideTip(); });
 
 /* ---------- datos: carga, publicación y suscripción ---------- */
 function setData(ds, info) {
