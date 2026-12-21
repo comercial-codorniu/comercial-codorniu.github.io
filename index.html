@@ -1203,7 +1203,7 @@ const PV_DIMS = [['gerencia','Gerencia'],['zona','Zona'],['canal','Canal'],['ag 
 const pvSt = ik => { S.PV = S.PV || {}; return S.PV[ik] || (S.PV[ik] = {lv: ['gerencia', 'ag de ventas', ''], open: new Set(), sort: {k: 'ca', d: -1}, q: ''}); };
 const pvTabName = () => ({all:'Todos', buy:'Compradores', new:'Nuevos', lost:'Dejaron de comprar', up:'Más crecen', down:'Más caen'}[S.cliTab]);
 function pvShell(ik) {
-  const P = pvSt(ik), sel = n => `<select data-pvl="${n}"><option value="">(ninguno)</option>${PV_DIMS.filter(([k]) => k === P.lv[n] || !P.lv.slice(0, n).includes(k)).map(([k, l]) => `<option value="${k}"${P.lv[n] === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const P = pvSt(ik), DIMS = ik === 'cart' ? [['abc', 'Clasificación ABC'], ...PV_DIMS] : PV_DIMS, sel = n => `<select data-pvl="${n}"><option value="">(ninguno)</option>${DIMS.filter(([k]) => k === P.lv[n] || !P.lv.slice(0, n).includes(k)).map(([k, l]) => `<option value="${k}"${P.lv[n] === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div data-pi="${ik}"><div class="pvbar"><span class="flat">Abrir por</span>${sel(0)}<span class="flat">›</span>${sel(1)}<span class="flat">›</span>${sel(2)}<span class="flat">› Cliente</span>
     <input class="pvq" type="search" placeholder="Buscar cliente…" value="${esc(P.q)}" autocomplete="off"><button class="btn" data-pvall="1">Abrir todo</button><button class="btn" data-pvall="0">Cerrar todo</button><button class="btn" data-pvx="1">Descargar Excel</button></div>
   <div class="pvbox">${pvBody(ik)}</div></div>`;
@@ -1216,7 +1216,7 @@ function pvTree(ik) {
   const addTo = (node, x) => { node.ca += x.ca; node.cb += x.cb; node.fa += x.fa || 0; node.cc += x.cc || 0; node.n++; if (mc) { const a = mc(x.i); for (let k = 0; k < 12; k++) node.m[k] += a[k]; } };
   const root = mk('', 'Total');
   for (const x of leaves) { let node = root; addTo(node, x);
-    lv.forEach(k => { const v = cInfo(x.i, k) || '(sin dato)', kk = node.key + '|' + v; if (!node.kids.has(v)) node.kids.set(v, mk(kk, v)); node = node.kids.get(v); addTo(node, x); });
+    lv.forEach(k => { const v = k === 'abc' ? (x.abc && x.abc !== '–' ? 'Clientes ' + x.abc : 'Sin compras') : cInfo(x.i, k) || '(sin dato)', kk = node.key + '|' + v; if (!node.kids.has(v)) node.kids.set(v, mk(kk, v)); node = node.kids.get(v); addTo(node, x); });
     node.leaves.push(x); }
   return {root, TF, lv};
 }
@@ -1250,13 +1250,14 @@ function pvBody(ik) {
   const rowCells = (n, ac, leaf) => cols.map(cl => leaf && cl.l ? cl.l(n) : cl.g(n, ac)).join('');
   const estN = est ? 3 : 0, out = [];
   const walk = (node, depth) => {
-    const kids = [...node.kids.values()].sort(cmp); kids.forEach(k => { k.i = k.key; }); const gac = pvAcc(kids);
+    const abcO = k => ({'Clientes A': 1, 'Clientes B': 2, 'Clientes C': 3}[k.label] || 4), isAbc = node.kids.size && [...node.kids.values()].every(k => /^Clientes [ABC]$|^Sin compras$/.test(k.label));
+    const kids = [...node.kids.values()].sort(isAbc ? (a, b) => abcO(a) - abcO(b) : cmp); kids.forEach(k => { k.i = k.key; }); const gac = pvAcc(kids);
     for (const k of kids) { const open = P.open.has(k.key) || !!P.q; out.push(`<tr class="pvg pvd${depth}" data-pv="${esc(k.key)}"><td style="padding-left:${10 + depth * 20}px"><span class="pvt">${open ? '▾' : '▸'}</span> <b>${esc(k.label)}</b></td>${rowCells(k, gac)}${'<td></td>'.repeat(estN)}</tr>`); if (open) walk(k, depth + 1); }
     if (!node.kids.size) { const ac = pvAcc(node.leaves); const lf = node.leaves.map(x => ({...x, label: clean(D.dims[cliDim].values[x.i]), n: 1, m: D0.mc ? D0.mc(x.i) : null})).sort(cmp);
       for (const x of lf) out.push(`<tr class="pvl" data-open="${x.i}"><td style="padding-left:${10 + depth * 20 + 14}px"><span class="cd">${esc(code(D.dims[cliDim].values[x.i]) || '')}</span> ${esc(x.label.replace(/^\s*\d+\s*/, ''))}</td>${rowCells(x, ac, 1)}${est ? est(x.i) : ''}</tr>`); }
   };
   walk(root, 0);
-  const nc = 1 + cols.length + estN, first = lv.length ? PV_DIMS.filter(([k]) => lv.includes(k)).sort((a, b) => lv.indexOf(a[0]) - lv.indexOf(b[0])).map(x => x[1]).join(' › ') + ' › Cliente' : 'Cliente';
+  const ALLD = [['abc', 'ABC'], ...PV_DIMS], nc = 1 + cols.length + estN, first = lv.length ? ALLD.filter(([k]) => lv.includes(k)).sort((a, b) => lv.indexOf(a[0]) - lv.indexOf(b[0])).map(x => x[1]).join(' › ') + ' › Cliente' : 'Cliente';
   return `<div class="scroll pvsc"><table class="tbl pvt-tbl"><thead><tr><th class="l"><button data-pvs="name">${first}${sk.k === 'name' ? (sk.d < 0 ? ' ▼' : ' ▲') : ''}</button></th>${cols.map(th).join('')}${est ? estTh() : ''}</tr></thead>
   <tbody>${out.join('') || `<tr><td colspan="${nc}" class="empty">No hay clientes con esa búsqueda.</td></tr>`}</tbody><tfoot><tr class="pvtot"><td><b>Total</b></td>${rowCells(root, null)}${'<td></td>'.repeat(estN)}</tr></tfoot></table></div>
   <p class="note">Tocá una fila para abrirla o cerrarla; tocá un cliente para ver su ficha. Tocá un título para ordenar. El acumulado se calcula en cada nivel (entre gerencias, entre los agentes de cada gerencia y entre los clientes de cada agente), siempre con lo filtrado.${est ? ' * Próxima compra estimada según cada cuántos meses compró en los últimos 12 meses.' : ''} ${ik === 'res' ? `Respeta la pestaña elegida arriba (${esc(pvTabName())}) y todos los filtros.` : 'Respeta todos los filtros de arriba.'}</p>`;
@@ -1264,12 +1265,12 @@ function pvBody(ik) {
 function pvExport(ik) {
   const {root, TF, lv} = pvTree(ik), D0 = S._pv[ik], yA = sL(S.A), yB = sL(S.B), hasB = S.B >= 0, B = v => ({v, s: 1}), N = v => ({v, s: 2}), P = v => ({v, s: 3}), M = v => ({v, s: 4});
   const cart = ik !== 'res', title = cart ? 'Listado de la cartera' : 'Clientes · ' + pvTabName();
-  const hd = [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Código'), B('Cliente'), ...(cart ? [B('ABC')] : []), B('CAS ' + yA), B('Acum. ' + yA), ...(cart ? [] : [B('CAS ' + yB), B('Acum. ' + yB)]), ...(hasB ? [B('Variación CAS')] : []), B('Fact. ' + yA), B('% fact.'), ...(cart ? [B('Margen'), B('Meses')] : [B('Frecuencia'), B('Últ. compra'), B('Próx. compra')])];
+  const hd = [...lv.map(k => B([['abc', 'ABC'], ...PV_DIMS].find(d => d[0] === k)[1])), B('Código'), B('Cliente'), ...(cart ? [B('ABC')] : []), B('CAS ' + yA), B('Acum. ' + yA), ...(cart ? [] : [B('CAS ' + yB), B('Acum. ' + yB)]), ...(hasB ? [B('Variación CAS')] : []), B('Fact. ' + yA), B('% fact.'), ...(cart ? [B('Margen'), B('Meses')] : [B('Frecuencia'), B('Últ. compra'), B('Próx. compra')])];
   const rows = [[{v: title, s: 5}], [], hd];
   const tmp = document.createElement('tr'), estTx = i => { if (!D0.est) return []; tmp.innerHTML = D0.est(i); return [...tmp.children].map(td => td.textContent.replace(/\s+/g, ' ').trim()); };
   const walk = (node, path) => { const ac = node.kids.size ? null : pvAcc(node.leaves); if (!node.kids.size) node.leaves.slice().sort((a, b) => b.ca - a.ca).forEach(x => rows.push([...path, code(D.dims[cliDim].values[x.i]) || '', clean(D.dims[cliDim].values[x.i]).replace(/^\s*\d+\s*/, ''), ...(cart ? [x.abc && x.abc !== '–' ? x.abc : ''] : []), N(x.ca), ac.A.has(x.i) ? P(ac.A.get(x.i)) : '', ...(cart ? [] : [N(x.cb), ac.B.has(x.i) ? P(ac.B.get(x.i)) : '']), ...(hasB ? [x.cb ? P(x.ca / x.cb - 1) : x.ca ? 'nuevo' : ''] : []), M(x.fa || 0), TF ? P((x.fa || 0) / TF) : '', ...(cart ? [x.fa > 1000 ? P(x.cc / x.fa) : '', N(x.mes || 0)] : estTx(x.i))])); else [...node.kids.values()].sort((a, b) => b.ca - a.ca).forEach(k => walk(k, [...path, k.label])); };
   walk(root, []);
-  const gRows = [[{v: 'Resumen por grupo', s: 5}], [], [...lv.map(k => B(PV_DIMS.find(d => d[0] === k)[1])), B('Clientes'), B('CAS ' + yA), B('Acum. ' + yA), B('CAS ' + yB), B('Acum. ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.'), B('Margen')]];
+  const gRows = [[{v: 'Resumen por grupo', s: 5}], [], [...lv.map(k => B([['abc', 'ABC'], ...PV_DIMS].find(d => d[0] === k)[1])), B('Clientes'), B('CAS ' + yA), B('Acum. ' + yA), B('CAS ' + yB), B('Acum. ' + yB), B('Variación CAS'), B('Fact. ' + yA), B('% fact.'), B('Margen')]];
   const gw = (node, path) => { const kids = [...node.kids.values()].sort((a, b) => b.ca - a.ca); kids.forEach(k => { k.i = k.key; }); const ac = pvAcc(kids); kids.forEach(k => { const pp = [...path, k.label]; gRows.push([...pp, ...Array(lv.length - pp.length).fill(''), N(k.n), N(k.ca), ac.A.has(k.i) ? P(ac.A.get(k.i)) : '', N(k.cb), ac.B.has(k.i) ? P(ac.B.get(k.i)) : '', k.cb ? P(k.ca / k.cb - 1) : k.ca ? 'nuevo' : '', M(k.fa), TF ? P(k.fa / TF) : '', k.fa > 1000 ? P(k.cc / k.fa) : '']); gw(k, pp); }); };
   if (lv.length) gw(root, []);
   const blob = xlsxBlob([...(lv.length ? [{name: 'Por grupo', rows: gRows, widths: [...lv.map(() => 24), 10, 12, 11, 12, 11, 12, 16, 10, 10]}] : []), {name: 'Clientes', rows, widths: [...lv.map(() => 22), 10, 40, ...(cart ? [6] : []), 12, 11, 12, 11, 12, 16, 10, 16, 12, 22]}]);
