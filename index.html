@@ -348,7 +348,7 @@ h4{margin:0 0 2px;font-size:16px;font-family:"Inter Tight",Inter,sans-serif}
 #fficha .grid3 .sl{max-height:560px;overflow:auto}
 .rr.rrB{grid-template-columns:26px minmax(0,1.3fr) minmax(50px,1fr) auto auto 64px}.si4{grid-template-columns:minmax(0,1fr) auto auto auto}.sih{font-size:11px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.02em}.sih .val{font-weight:700}
 .cpslots{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.cpslot{display:flex;gap:8px;align-items:center;border:2px solid;border-radius:12px;padding:6px 10px;background:var(--card,#fff)}.cpslot select{font:inherit;font-weight:700;border:0;background:transparent;max-width:220px}.cpn{color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.cpsegs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.cpseg{font:inherit;text-align:left;border:1px solid var(--line,#e5dde0);background:var(--card,#fff);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;color:inherit}.cpseg:hover{filter:brightness(.97)}.cpseg.on{box-shadow:0 0 0 2px var(--wine) inset;background:#fbf3f5}.cpseg .v{font-size:22px;font-weight:800}.cpseg .t{font-size:13px;line-height:1.3}.cpno{color:var(--down,#b42318)}.cpchips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px;color:var(--mute)}.cpchip{background:#fbf3f5;border:1px solid #ead3da;border-radius:999px;padding:3px 10px;color:var(--ink)}.cpchip .link{margin-left:4px}
-.abcbox>b{font-size:22px;font-family:"Inter Tight",Inter,sans-serif}
+.abcbox{font:inherit;text-align:left;color:inherit;cursor:pointer;border-top:0;border-right:0;border-bottom:0}.abcbox:hover{filter:brightness(.97)}.abcgo{font-size:12px;font-weight:700;color:var(--wine);margin-top:4px}.abcbox>b{font-size:22px;font-family:"Inter Tight",Inter,sans-serif}
 svg text.ql{font-size:12px;font-weight:700;fill:var(--up);opacity:.8}
 svg text.ql.dn{fill:var(--down)}
 .tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -1718,11 +1718,35 @@ function drawPareto(q) {
 function paretoHtml(q) {
   const cnt = c => q.par.filter(p => p.abc === c), sh = arr => q.tot ? arr.reduce((s, x) => s + x[q.pk], 0) / q.tot : 0;
   const A = cnt('A'), B = cnt('B'), C = cnt('C'), N = q.par.length;
-  const box = (l, arr, txt) => `<div class="abcbox" style="border-color:${ABC_COL[l]}"><b style="color:${l === 'C' ? 'var(--mute)' : ABC_COL[l]}">${l}</b><span><b>${nf0.format(arr.length)}</b> clientes (${nf1.format(N ? arr.length / N * 100 : 0)} %)</span><span>${nf1.format(sh(arr) * 100)} % del total</span><span class="note">${txt}</span></div>`;
-  return `<div class="hd"><div><h2>Pareto de clientes</h2><p class="sub">Clientes de ${esc(sL(S.A))} ordenados de mayor a menor por CAS. La línea es el acumulado. Pasá el mouse para ver cada cliente; con un clic, su ficha.</p></div></div>
+  const sel = S.parSel || '';
+  const box = (l, arr, txt) => `<button class="abcbox ${sel === l ? 'on' : ''}" data-pabc="${l}" title="${sel === l ? 'Cerrar la lista' : 'Ver los clientes ' + l}" style="border-color:${ABC_COL[l]}${sel === l ? `;box-shadow:0 0 0 2px ${ABC_COL[l]} inset` : ''}"><b style="color:${l === 'C' ? 'var(--mute)' : ABC_COL[l]}">${l}</b><span><b>${nf0.format(arr.length)}</b> clientes (${nf1.format(N ? arr.length / N * 100 : 0)} %)</span><span>${nf1.format(sh(arr) * 100)} % del total</span><span class="note">${txt}</span><span class="abcgo">${sel === l ? '▾ Cerrar lista' : '▸ Ver los clientes'}</span></button>`;
+  return `<div class="hd"><div><h2>Pareto de clientes</h2><p class="sub">Clientes de ${esc(sL(S.A))} ordenados de mayor a menor por CAS. La línea es el acumulado. Pasá el mouse para ver cada cliente; con un clic, su ficha. Tocá A, B o C para ver la lista de esos clientes.</p></div></div>
   <div class="fig" style="height:300px"><svg id="pchart" role="img" aria-label="Pareto de clientes"></svg></div>
-  <div class="abcs">${box('A', A, 'hacen el primer 80 %')}${box('B', B, 'del 80 % al 95 %')}${box('C', C, 'el último 5 %')}</div>`;
+  <div class="abcs">${box('A', A, 'hacen el primer 80 %')}${box('B', B, 'del 80 % al 95 %')}${box('C', C, 'el último 5 %')}</div>${sel ? parListHtml(q, sel) : ''}`;
 }
+function parListHtml(q, l) {
+  const all = q.par.filter(p => p.abc === l), qn = nrm(S.parQ || ''), hasB = S.B >= 0, pk = q.pk;
+  const rows = all.filter(x => !qn || nrm(D.dims[cliDim].values[x.ci]).includes(qn)), n = S.parN || 50, show = rows.slice(0, n);
+  const casT = all.reduce((t, x) => t + x[pk], 0);
+  return `<div class="pabl"><div class="hd" style="margin-top:14px"><div><h3 style="margin:0">Clientes ${l} <small class="flat">· ${nf0.format(all.length)} clientes · ${fmt(casT, 'int')} CAS</small></h3></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="search" id="pq" class="srch" placeholder="Buscar cliente o código…" value="${esc(S.parQ || '')}" autocomplete="off"><button class="btn" data-pabx="1">Descargar Excel</button></div></div>
+  <div class="scroll"><table class="tbl"><thead><tr><th class="r">Puesto</th><th>Gerencia</th><th>Agente de ventas</th><th>Canal</th><th>Cliente</th><th class="r">CAS ${esc(sL(S.A))}</th>${hasB ? `<th class="r">CAS ${esc(sL(S.B))}</th><th class="r">Var. CAS</th>` : ''}<th class="r">% del total</th><th class="r">Acumulado</th></tr></thead><tbody>
+  ${show.map(x => { const d = delta(x.casA, hasB ? x.casB : null, 'cas'); return `<tr data-open="${x.ci}" style="cursor:pointer"><td class="r">${x.rank}</td>${preTd(x.ci)}<td class="r"><b>${fmt(x.casA, 'int')}</b></td>${hasB ? `<td class="r">${x.casB ? fmt(x.casB, 'int') : '—'}</td><td class="r"><span class="d ${x.casB ? d.c : 'up'}">${x.casB ? d.t : 'nuevo'}</span></td>` : ''}<td class="r">${nf1.format(q.tot ? x[pk] / q.tot * 100 : 0)} %</td><td class="r">${nf1.format(x.cum * 100)} %</td></tr>`; }).join('')}</tbody></table></div>
+  ${rows.length > n ? `<button class="link more" data-pmore="1">Ver ${Math.min(50, rows.length - n)} más (quedan ${nf0.format(rows.length - n)})</button>` : ''}${rows.length ? '' : '<p class="empty">Ningún cliente con esa búsqueda.</p>'}</div>`;
+}
+function parExport() {
+  const q = S._q, l = S.parSel; if (!q || !l) return; const hasB = S.B >= 0, B = v => ({v, s: 1}), N = v => ({v, s: 2});
+  const out = [[{v: `Clientes ${l} · ${sL(S.A)}`, s: 5}], [], [B('Puesto'), B('Código'), B('Cliente'), B('Gerencia'), B('Agente de ventas'), B('Canal'), B('CAS ' + sL(S.A)), ...(hasB ? [B('CAS ' + sL(S.B))] : []), B('% del total'), B('Acumulado')]];
+  q.par.filter(p => p.abc === l).forEach(x => out.push([N(x.rank), code(D.dims[cliDim].values[x.ci]) || '', clean(D.dims[cliDim].values[x.ci]).replace(/^\s*\d+\s*/, ''), cInfo(x.ci, 'gerencia'), cInfo(x.ci, 'ag de ventas'), cInfo(x.ci, 'canal'), N(Math.round(x.casA)), ...(hasB ? [N(Math.round(x.casB || 0))] : []), N(Math.round((q.tot ? x[q.pk] / q.tot : 0) * 1000) / 10), N(Math.round(x.cum * 1000) / 10)]));
+  const blob = xlsxBlob([{name: 'Clientes ' + l, rows: out, widths: [8, 10, 40, 20, 28, 16, 12, 12, 11, 11]}]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Clientes ${l} ${sL(S.A).replace('/', '-')}.xlsx`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('app').addEventListener('click', e => {
+  if (S.tab !== 'cli') return; const t = e.target;
+  const pb = t.closest('[data-pabc]'); if (pb) { const l = pb.dataset.pabc; S.parSel = S.parSel === l ? '' : l; S.parN = 50; S.parQ = ''; $('par').innerHTML = paretoHtml(S._q); drawPareto(S._q); return; }
+  if (t.closest('[data-pmore]')) { S.parN = (S.parN || 50) + 50; $('par').innerHTML = paretoHtml(S._q); drawPareto(S._q); return; }
+  if (t.closest('[data-pabx]')) { parExport(); return; }
+});
+$('app').addEventListener('input', e => { if (e.target.id !== 'pq') return; S.parQ = e.target.value; S.parN = 50; clearTimeout(S._pqT); S._pqT = setTimeout(() => { const pos = e.target.selectionStart; $('par').innerHTML = paretoHtml(S._q); drawPareto(S._q); const i = $('pq'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, 200); });
 function drawScatter(q) {
   const svg = $('schart'); if (!svg) return; const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
   if (S.B < 0) { svg.innerHTML = ''; return; }
