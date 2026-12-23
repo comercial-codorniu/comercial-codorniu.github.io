@@ -1901,6 +1901,7 @@ function famFichaHtml(q) {
   const months = D.seasons[S.A].months.length;
   const mrow = (sd, lbl) => `<div class="mrow"><span class="lbl">${esc(lbl)}</span>${MES.map((l, i) => `<span class="md ${bm[sd] & (1 << (i + 1)) ? 'on' + (sd ? ' b' : '') : ''}" title="${MESL[i]}">${l}</span>`).join('')}</div>`;
   const si = (nm, a, b, kk, cls) => { const d = delta(a, hasB ? b : null, 'cas'); return `<div class="si"><span class="nm" title="${esc(nm)}">${esc(nm)}</span><span class="val">${fmtS(a, kk)}</span><span class="d ${cls || d.c}">${cls ? (cls === 'down' ? 'dejó' : '') : d.t}</span></div>`; };
+  S._fxDL = {name: me.name, FK, clTop, clLost, skCur: FK === 'sku' ? null : skCur, skd, hasB};
   const opts = L.slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.v}" ${x.v === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   const ag = [...AG].map(([v, a]) => ({v, a: a[0], b: a[1]})).filter(x => x.a > 0).sort((p, r) => r.a - p.a);
   const nmOf = (d, set) => [...set].map(v => clean(D.dims[d].values[v])).sort();
@@ -1911,6 +1912,7 @@ function famFichaHtml(q) {
   <div class="fks f8">${kp}</div>
   <div class="grid2"><div><div class="hd"><h4>Evolución ${S.famCum ? 'acumulada' : 'mensual'}</h4><div class="seg"><button class="${S.famCum ? '' : 'on'}" data-famcum="0">Mensual</button><button class="${S.famCum ? 'on' : ''}" data-famcum="1">Acumulado</button></div></div><p class="sub">CAS${S.famCum ? ' acumulado desde julio' : ''} · <i class="sw" style="background:var(--wine)"></i>${esc(sL(S.A))}${hasB ? ` <i class="sw" style="background:var(--prev)"></i>${esc(sL(S.B))}` : ''}</p><div class="fig" style="height:260px"><svg id="famChart"></svg></div>${mrow(0, sL(S.A))}${hasB ? mrow(1, sL(S.B)) : ''}</div>
   <div><h4>Por canal</h4><p class="sub">CAS · la raya marca ${hasB ? esc(sL(S.B)) : ''}</p><div class="rk">${chRows.length ? chRows.map(x => { const d = delta(x.a, hasB ? x.b : null, 'cas'); return `<div class="rr" style="cursor:default"><span class="n"></span><span class="nm">${esc(clean(D.dims[chd].values[x.v]))}</span><span class="trk"><b style="width:${Math.max(0, x.a) / chMax * 100}%"></b>${hasB ? `<s style="left:calc(${Math.max(0, x.b) / chMax * 100}% - 1px)"></s>` : ''}</span><span class="val">${fmtS(x.a, 'int')}</span><span class="d ${d.c}">${d.t}</span></div>`; }).join('') : '<p class="empty">Sin ventas con estos filtros</p>'}</div></div></div>
+  <div style="display:flex;justify-content:flex-end;margin:6px 0 -4px"><button class="btn" data-fxdl="1" title="Baja todos los clientes que compran y los que dejaron de comprar${FK === 'sku' ? '' : ', y todos los SKU'}">Descargar clientes (Excel)</button></div>
   <div class="grid3">
    ${FK === 'sku' ? `<div><h4>Agentes que más lo venden</h4><p class="sub">CAS ${esc(sL(S.A))} y variación</p><div class="sl">${ag.slice(0, 10).map(x => si(clean(D.dims[agD].values[x.v]), x.a, x.b, 'int')).join('') || '<p class="empty">—</p>'}</div>${ag.length > 10 ? `<p class="note">y ${ag.length - 10} agentes más</p>` : ''}</div>` : `<div><h4>SKU que más venden</h4><p class="sub">CAS ${esc(sL(S.A))} y variación</p><div class="sl">${skCur.slice(0, 10).map(x => si(clean(D.dims[skd].values[x.v]), x.a, x.b, 'int')).join('') || '<p class="empty">—</p>'}</div>${skCur.length > 10 ? `<p class="note">y ${skCur.length - 10} SKU más</p>` : ''}</div>`}
    <div><h4>Clientes que más compran</h4><p class="sub">CAS ${esc(sL(S.A))} · clic para abrir la ficha del cliente</p><div class="sl">${clTop.slice(0, 10).map(x => `<button class="si" data-open="${x.v}" style="border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;width:100%"><span class="nm" title="${esc(clean(D.dims[cliDim].values[x.v]))}">${esc(clean(D.dims[cliDim].values[x.v]))}</span><span class="val">${fmtS(x.a, 'int')}</span><span class="d ${delta(x.a, hasB ? x.b : null, 'cas').c}">${delta(x.a, hasB ? x.b : null, 'cas').t}</span></button>`).join('') || '<p class="empty">—</p>'}</div>${clTop.length > 10 ? `<p class="note">y ${clTop.length - 10} clientes más</p>` : ''}</div>
@@ -1989,6 +1991,19 @@ function renderFam() {
   S._fqv = (S._fqv || 0) + 1; $('flst').innerHTML = famListHtml(q);
   mxRender(); csRender(); cpRender();
 }
+function fxDownload() {
+  const X = S._fxDL; if (!X) return; const hasB = X.hasB, yA = sL(S.A), yB = hasB ? sL(S.B) : '', Bh = v => ({v, s: 1}), N = v => ({v, s: 2});
+  const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
+  const vr = (a, b) => b > 0 ? Math.round((a / b - 1) * 1000) / 10 : '';
+  const cli = v => [code(D.dims[cliDim].values[v]) || '', clean(D.dims[cliDim].values[v]).replace(/^\s*\d+\s*/, ''), cInfo(v, 'gerencia'), cInfo(v, 'ag de ventas'), cInfo(v, 'canal')];
+  const hc = [Bh('Código'), Bh('Cliente'), Bh('Gerencia'), Bh('Agente de ventas'), Bh('Canal')];
+  const t1 = [[{v: `${X.name} · clientes que compran · ${yA} ${per}`, s: 5}], [], [...hc, Bh('CAS ' + yA), ...(hasB ? [Bh('CAS ' + yB), Bh('Var. %')] : [])]];
+  X.clTop.forEach(x => t1.push([...cli(x.v), N(Math.round(x.a * 100) / 100), ...(hasB ? [N(Math.round((x.b || 0) * 100) / 100), vr(x.a, x.b) === '' ? (x.b ? '' : 'nuevo') : N(vr(x.a, x.b))] : [])]));
+  const sheets = [{name: 'Compran', rows: t1, widths: [10, 40, 20, 28, 16, 12, 12, 10]}];
+  if (hasB) { const t2 = [[{v: `${X.name} · dejaron de comprar · compraban en ${yB} ${per} y no en ${yA}`, s: 5}], [], [...hc, Bh('CAS ' + yB)]]; X.clLost.forEach(x => t2.push([...cli(x.v), N(Math.round(x.b * 100) / 100)])); sheets.push({name: 'Dejaron de comprar', rows: t2, widths: [10, 40, 20, 28, 16, 12]}); }
+  if (X.skCur) { const t3 = [[{v: `${X.name} · SKU · ${yA} ${per}`, s: 5}], [], [Bh('SKU'), Bh('CAS ' + yA), ...(hasB ? [Bh('CAS ' + yB), Bh('Var. %')] : [])]]; X.skCur.forEach(x => t3.push([clean(D.dims[X.skd].values[x.v]), N(Math.round(x.a * 100) / 100), ...(hasB ? [N(Math.round((x.b || 0) * 100) / 100), vr(x.a, x.b) === '' ? (x.b ? '' : 'nuevo') : N(vr(x.a, x.b))] : [])])); sheets.push({name: 'SKU', rows: t3, widths: [44, 12, 12, 10]}); }
+  const blob = xlsxBlob(sheets), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Clientes ${X.name} ${yA.replace('/', '-')}.xlsx`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
 function drawFamChart() { const svg = $('famChart'); if (!svg || !S._famMon) return; let ser = S.B >= 0 ? S._famMon : [S._famMon[0]];
   if (S.famCum) { const sz = [S.A, S.B]; ser = ser.map((a, sd) => { const ms = D.seasons[sz[sd]] ? D.seasons[sz[sd]].months : []; let acc = 0; return a.map((v, i) => { if (!ms.includes(i + 1)) return NaN; acc += v || 0; return acc; }); }); }
   if (S.famCum) drawLinesTo(svg, ser, 'int'); else drawBarsTo(svg, ser, S.famM === 'fn' ? 'money' : 'int'); }
@@ -2015,6 +2030,7 @@ function openFam(v) { S.fam = v; S.fdim = 'familia'; render(); const f = $('ffic
 $('app').addEventListener('click', e => {
   if (S.tab !== 'fam') return; const t = e.target;
   const fm = t.closest('[data-fam-m]'); if (fm) { S.famM = fm.dataset.famM; render(); return; }
+  if (t.closest('[data-fxdl]')) { fxDownload(); return; }
   const fcu = t.closest('[data-famcum]'); if (fcu) { S.famCum = fcu.dataset.famcum === '1'; render(); return; }
   const fdm = t.closest('[data-fdim]'); if (fdm) { S.fdim = fdm.dataset.fdim; render(); return; }
   const fs = t.closest('[data-fs]'); if (fs) { const k = fs.dataset.fs; S.famSort = {k, d: S.famSort.k === k ? -S.famSort.d : (k === 'name' ? 1 : -1)}; $('flst').innerHTML = famListHtml(S._fq); return; }
