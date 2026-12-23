@@ -386,7 +386,7 @@ svg text.ql.dn{fill:var(--down)}
 #buyBtn{background:#C8102E;color:#fff;border-color:#C8102E;font-weight:700;animation:bpulse 1.8s ease-in-out infinite}
 @keyframes bpulse{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.6)}50%{box-shadow:0 0 0 8px rgba(200,16,46,0)}}
 @media(max-width:700px){.btiles{grid-template-columns:1fr}.bban .bt{font-size:22px}.bbell{font-size:40px}}
-.ftree .frow td{background:#F7EEF1;border-top:1px solid #E8DADF}.ftree .frow:hover td{background:#F3E3E8}.ftree .fsku:hover td{background:#FDF9FA}.ftree .fgo{font-size:12px;margin-left:6px;opacity:.75}.ftree td.nm{max-width:none;white-space:normal;overflow:visible;min-width:260px}.ftree .fgo:hover{opacity:1}
+.ftree .frow2 td{background:#FCF7F8}.ftree .frow2:hover td{background:#F7ECEF}.ftree .frow td{background:#F7EEF1;border-top:1px solid #E8DADF}.ftree .frow:hover td{background:#F3E3E8}.ftree .fsku:hover td{background:#FDF9FA}.ftree .fgo{font-size:12px;margin-left:6px;opacity:.75}.ftree td.nm{max-width:none;white-space:normal;overflow:visible;min-width:260px}.ftree .fgo:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -851,13 +851,14 @@ function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; c
 function hideTip() { tip.style.display = 'none'; }
 const sL = i => D.seasons[i].label;
 
+const HIDE_F = ['zonas - sap', 'zonas sap', 'zona sap'];
 function buildBar() {
   $('bar').hidden = false; $('kband').hidden = false;
   const opts = D.seasons.map((s, i) => `<option value="${i}">${esc(s.label)}</option>`).join('');
   $('selA').innerHTML = opts; $('selA').value = S.A;
   $('bdgGrp').hidden = !(BDG_ACTIVO && D.bdg); $('selP').value = S.bdgOn ? '1' : '0';
   $('selB').innerHTML = '<option value="-1">Sin comparar</option>' + opts; $('selB').value = S.B;
-  const prim = PRIMARY.map(findDim).filter(i => i >= 0), rest = D.dims.map((d, i) => i).filter(i => !prim.includes(i));
+  const prim = PRIMARY.map(findDim).filter(i => i >= 0), rest = D.dims.map((d, i) => i).filter(i => !prim.includes(i) && !HIDE_F.map(findDim).includes(i));
   $('fbtns').innerHTML = [...prim, ...rest].map(i => `<button class="fbtn" data-dim="${i}">${esc(dimName(i))}<i>▼</i></button>`).join('');
   S.restDims = rest;
 }
@@ -2159,7 +2160,7 @@ function cpSt() {
   if (S.cp) return S.cp;
   const fd = dimOf('familia'); let fams = [];
   if (fd >= 0) { const t = new Float64Array(D.dims[fd].values.length), c = D.cols; for (let i = 0; i < c.s.length; i++) if (c.s[i] === S.A) t[c.d[fd][i]] += c.x[0][i]; fams = [...t.keys()].sort((a, b) => t[b] - t[a]).slice(0, 2); }
-  return (S.cp = {fams, sku: fams.map(() => new Set()), ger: new Set(), ca: new Set(), ag: new Set(), seg: 'all', q: '', n: 50, cols: false});
+  return (S.cp = {fams, sku: fams.map(() => new Set()), ger: new Set(), ca: new Set(), ag: new Set(), seg: 'all', q: '', n: 50, cols: false, view: 'piv', open: new Set()});
 }
 function cpCompute() {
   const fd = dimOf('familia'), sd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'), ad = dimOf('ag de ventas'), gd = dimOf('gerencia'), cd = dimOf('canal');
@@ -2223,13 +2224,35 @@ function cpHtml() {
   <p class="sub" style="margin:14px 0 6px"><b>Tocá un grupo para ver quiénes son:</b></p>
   <div class="cpsegs"><button class="cpseg ${P.seg === 'all' ? 'on' : ''}" data-cpseg="all"><span class="v num">${nf0.format(L.length)}</span><span class="t">Todos</span></button>${segT}${segs.length > MAXS ? `<button class="cpseg" data-cpsegall="1"><span class="v num">${P.allSeg ? '−' : '+' + nf0.format(segs.length - segV.length)}</span><span class="t">${P.allSeg ? 'Ver menos grupos' : 'Ver todos los grupos'}</span></button>` : ''}</div>${k > 3 ? `<p class="note" style="margin:6px 0 0">Con ${k} familias se muestran solo los grupos que tienen clientes (${nf0.format(segs.length)} grupos), de más familias compradas a menos.</p>` : ''}
   <h3 style="margin:16px 0 6px">${segTitle} <small class="flat">· ${nf0.format(rows.length)} clientes</small></h3>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><button class="link" data-cpcols="1">${P.cols ? '▾ Ocultar gerencia, agente y canal' : '▸ Ver gerencia, agente y canal'}</button><input type="search" id="cpQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
-  ${rows.length ? `<div class="scroll cmp"><table class="tbl"><thead><tr>${P.cols ? preTh() : '<th><button>Cliente</button></th>'}${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j % CP_COL.length]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="seg"><button class="${P.view !== 'list' ? 'on' : ''}" data-cpview="piv">Tabla dinámica</button><button class="${P.view === 'list' ? 'on' : ''}" data-cpview="list">Lista</button></div>${P.view === 'list' ? `<button class="link" data-cpcols="1">${P.cols ? '▾ Ocultar gerencia, agente y canal' : '▸ Ver gerencia, agente y canal'}</button>` : `<button class="link" data-cpopen="1">Abrir todo</button><button class="link" data-cpopen="0">Cerrar todo</button>`}</div><input type="search" id="cpQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
+  ${rows.length && P.view !== 'list' ? cpPivot(q, rows, F, fn, ic, cell) : rows.length ? `<div class="scroll cmp"><table class="tbl"><thead><tr>${P.cols ? preTh() : '<th><button>Cliente</button></th>'}${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j % CP_COL.length]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>
   ${show.map(o => `<tr data-open="${o.i}" style="cursor:pointer" title="${esc([cInfo(o.i, 'gerencia'), cInfo(o.i, 'ag de ventas'), cInfo(o.i, 'canal')].filter(Boolean).join(' · '))} · ver la ficha del cliente">${P.cols ? preTd(o.i) : `<td class="nm"><span class="flat" style="font-size:12px">${esc(code(D.dims[cliDim].values[o.i]) || '')}</span> ${esc(clean(D.dims[cliDim].values[o.i]).replace(/^\s*\d+\s*/, ''))}</td>`}${F.map((f, j) => cell(o, j)).join('')}<td class="r">${fmt(o.tot, 'int')}</td></tr>`).join('')}</tbody></table></div>
-  ${rows.length > P.n ? `<button class="link more" data-cpmore="1">Ver ${Math.min(50, rows.length - P.n)} más (quedan ${nf0.format(rows.length - P.n)})</button>` : ''}` : '<p class="empty">No hay clientes en este grupo.</p>'}
+  ${P.view === 'list' && rows.length > P.n ? `<button class="link more" data-cpmore="1">Ver ${Math.min(50, rows.length - P.n)} más (quedan ${nf0.format(rows.length - P.n)})</button>` : ''}` : '<p class="empty">No hay clientes en este grupo.</p>'}
   <p class="note">"Compra" = tiene CAS mayor a cero de esa familia (o de los SKU elegidos) en el período. Los grupos no se superponen: cada cliente está en uno solo. Clic en un cliente para ver su ficha.</p>`;
 }
 function cpRender() { const el = $('fcp'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.cpdd); const foc = document.activeElement && document.activeElement.id === 'cpQ', pos = foc ? document.activeElement.selectionStart : 0; el.innerHTML = cpHtml(); open.forEach(k => { const d = el.querySelector(`details[data-cpdd="${k}"]`); if (d) d.open = true; }); if (foc) { const i = $('cpQ'); i.focus(); i.setSelectionRange(pos, pos); } }
+function cpPivot(q, rows, F, fn, ic, cell) {
+  const P = S.cp, k = F.length, qn = !!(P.q || '').trim();
+  const G = new Map(); rows.forEach(o => { const g = cInfo(o.i, 'gerencia') || 'Sin gerencia', a = cInfo(o.i, 'ag de ventas') || 'Sin agente'; if (!G.has(g)) G.set(g, new Map()); const A = G.get(g); if (!A.has(a)) A.set(a, []); A.get(a).push(o); });
+  const agg = L => { const cas = new Float64Array(k), nb = new Array(k).fill(0); let tot = 0; L.forEach(o => { for (let j = 0; j < k; j++) if (o.cas[j] > 0) { cas[j] += o.cas[j]; nb[j]++; } tot += o.tot; }); return {cas, nb, tot, n: L.length}; };
+  const sk = P.sort || 'tot', sd = P.sortD || -1, key = a => sk === 'tot' ? a.tot : a.cas[+sk];
+  const gcell = (a, j) => `<td class="r">${a.nb[j] ? `<b>${fmt(a.cas[j], 'int')}</b> <small class="flat">CAS</small><br><small class="flat">${nf0.format(a.nb[j])} de ${nf0.format(a.n)} compran</small>` : `<span class="d down">nadie compra</span>`}</td>`;
+  const gl = [...G].map(([g, A]) => { const al = [...A].map(([a, L]) => ({a, L, s: agg(L)})); return {g, al, s: agg([].concat(...al.map(x => x.L)))}; }).sort((x, y) => sd * (key(x.s) - key(y.s)));
+  let html = '';
+  gl.forEach(({g, al, s: sg}) => {
+    const kg = 'g|' + g, og = qn || P.open.has(kg);
+    html += `<tr class="frow" data-cpo="${esc(kg)}" style="cursor:pointer"><td class="nm"><b>${og ? '▾' : '▸'} ${esc(g)}</b> <small class="flat">· ${nf0.format(sg.n)} clientes</small></td>${F.map((f, j) => gcell(sg, j)).join('')}<td class="r"><b>${fmt(sg.tot, 'int')}</b></td></tr>`;
+    if (!og) return;
+    al.sort((x, y) => sd * (key(x.s) - key(y.s))).forEach(({a, L, s: sa}) => {
+      const ka = 'a|' + g + '|' + a, oa = qn || P.open.has(ka);
+      html += `<tr class="frow2" data-cpo="${esc(ka)}" style="cursor:pointer"><td class="nm" style="padding-left:26px">${oa ? '▾' : '▸'} ${esc(a)} <small class="flat">· ${nf0.format(sa.n)} clientes</small></td>${F.map((f, j) => gcell(sa, j)).join('')}<td class="r">${fmt(sa.tot, 'int')}</td></tr>`;
+      if (!oa) return;
+      L.slice().sort((x, y) => sd * ((sk === 'tot' ? x.tot - y.tot : x.cas[+sk] - y.cas[+sk])) || (y.tot - x.tot)).forEach(o => { html += `<tr class="fsku" data-open="${o.i}" style="cursor:pointer" title="Ver la ficha del cliente"><td class="nm" style="padding-left:52px"><span class="flat" style="font-size:12px">${esc(code(D.dims[cliDim].values[o.i]) || '')}</span> ${esc(clean(D.dims[cliDim].values[o.i]).replace(/^\s*\d+\s*/, ''))} <small class="flat">${esc(cInfo(o.i, 'canal'))}</small></td>${F.map((f, j) => cell(o, j)).join('')}<td class="r">${fmt(o.tot, 'int')}</td></tr>`; });
+    });
+  });
+  const T = agg(rows);
+  return `<div class="scroll cmp"><table class="tbl ftree"><thead><tr><th><button>Gerencia › Agente de ventas › Cliente</button></th>${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j % CP_COL.length]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>${html}</tbody><tfoot><tr class="mxtot"><td class="nm"><b>Total</b> <small class="flat">· ${nf0.format(T.n)} clientes</small></td>${F.map((f, j) => gcell(T, j)).join('')}<td class="r"><b>${fmt(T.tot, 'int')}</b></td></tr></tfoot></table></div>`;
+}
 function cpName(q, j) {
   const P = S.cp, F = P.fams, f = clean(D.dims[q.fd].values[F[j]]), sk = P.sku[j] || new Set(), dup = F.filter(x => x === F[j]).length > 1;
   if (!sk.size) return dup ? f + ' (todos los SKU)' : f;
@@ -2251,6 +2274,9 @@ $('app').addEventListener('click', e => {
   if (t.closest('[data-cpmore]')) { P.n += 50; cpRender(); return; }
   if (t.closest('[data-cpsegall]')) { P.allSeg = !P.allSeg; cpRender(); return; }
   if (t.closest('[data-cpcols]')) { P.cols = !P.cols; cpRender(); return; }
+  const vv = t.closest('[data-cpview]'); if (vv) { P.view = vv.dataset.cpview; cpRender(); return; }
+  const po = t.closest('[data-cpo]'); if (po) { const kk = po.dataset.cpo; P.open.has(kk) ? P.open.delete(kk) : P.open.add(kk); cpRender(); return; }
+  const pa = t.closest('[data-cpopen]'); if (pa) { if (pa.dataset.cpopen === '1') { const q = S._cp; const qn = nrm(P.q || ''); (P.seg === 'all' ? q.L : q.L.filter(o => o.mask === +P.seg)).filter(o => !qn || nrm(D.dims[cliDim].values[o.i]).includes(qn)).forEach(o => { const g = cInfo(o.i, 'gerencia') || 'Sin gerencia', a = cInfo(o.i, 'ag de ventas') || 'Sin agente'; P.open.add('g|' + g); P.open.add('a|' + g + '|' + a); }); } else P.open.clear(); cpRender(); return; }
   if (t.closest('[data-cpx]')) { cpExport(); return; }
   if (t.closest('[data-cpadd]')) { const q = S._cp; const used = new Set(P.fams); const fd = q.fd, tt = new Float64Array(D.dims[fd].values.length), c = D.cols; for (let i = 0; i < c.s.length; i++) if (c.s[i] === S.A) tt[c.d[fd][i]] += c.x[0][i]; const nx = [...tt.keys()].filter(v => !used.has(v) && tt[v] > 0).sort((a, b) => tt[b] - tt[a])[0]; if (nx != null) { P.fams.push(nx); P.sku[P.fams.length - 1] = new Set(); } P.allSeg = false; P.seg = 'all'; cpRender(); return; }
   const dl = t.closest('[data-cpdel]'); if (dl) { const j = +dl.dataset.cpdel; P.fams.splice(j, 1); P.sku.splice(j, 1); P.allSeg = false; P.seg = 'all'; P.sort = 'tot'; cpRender(); return; }
