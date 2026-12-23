@@ -2108,11 +2108,12 @@ function csCompute() {
   const fd = dimOf('familia'), sd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'), ad = dimOf('ag de ventas'), gd = dimOf('gerencia');
   if (sd < 0 || cliDim < 0) return null;
   const P = csSt(), c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths();
-  const cl = new Map(), sT = new Map(), opt = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set()}, tot = csNew();
+  const cl = new Map(), sT = new Map(), opt = {ger:new Set(), ag:new Set(), cli:new Set(), fam:new Set(), sku:new Set()}, tot = csNew(), comp = csNew();
   const add = (a, i) => { a[0] += X[1][i]; a[1] += X[2][i]; a[2] += X[0][i]; };
   const g = (m, k) => { let a = m.get(k); if (!a) { a = csNew(); m.set(k, a); } return a; };
   rows: for (let i = 0; i < n; i++) {
     if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
+    add(comp, i); // promedio compañía: sin ningún filtro
     for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
     const fv = fd >= 0 ? c.d[fd][i] : -1, sv = c.d[sd][i], av = ad >= 0 ? c.d[ad][i] : -1, gv = gd >= 0 ? c.d[gd][i] : -1, ci = c.d[cliDim][i];
     if (gd >= 0) opt.ger.add(gv); if (P.ger.size && !P.ger.has(gv)) continue;
@@ -2124,17 +2125,19 @@ function csCompute() {
     let mo = o.mo.get(c.m[i]); if (!mo) { mo = {t: csNew(), sk: new Map()}; o.mo.set(c.m[i], mo); }
     add(o.t, i); add(g(o.sk, sv), i); add(mo.t, i); add(g(mo.sk, sv), i); add(g(sT, sv), i); add(tot, i);
   }
-  return {fd, sd, ad, gd, cl, sT, tot, opt};
+  return {fd, sd, ad, gd, cl, sT, tot, opt, comp};
 }
 function csDD(key, label, values, dim) {
   const set = csSt()[key], list = values.map(v => ({v, nm: clean(D.dims[dim].values[v]), raw: String(D.dims[dim].values[v])})).sort((p, q) => p.nm.localeCompare(q.nm));
   return `<details class="mxdd" data-csdd="${key}"><summary>${label}${set.size ? ` <b>(${set.size})</b>` : ': todos'}</summary><div class="mxpop"><input type="search" placeholder="Buscar…" data-csq="${key}" autocomplete="off"><div class="mxl">${list.map(x => `<label class="opt" data-nm="${esc(nrm(x.raw + ' ' + x.nm))}"><input type="checkbox" data-csv="${key}" value="${x.v}" ${set.has(x.v) ? 'checked' : ''}> ${esc(x.nm)}</label>`).join('')}</div>${set.size ? `<button class="link" data-csclr="${key}">Quitar selección</button>` : ''}</div></details>`;
 }
+// rojo si el descuento es mayor al promedio de la compañía: más fuerte cuanto más arriba (10 puntos o más = rojo pleno)
+function csRed(v, cd) { if (!isFinite(v) || !isFinite(cd) || v <= cd + 1e-9) return ''; const t = Math.min(1, (v - cd) / 0.10), al = 0.12 + 0.78 * t, mix = (a, b) => Math.round(a + (b - a) * al); return `background:rgb(${mix(255, 200)},${mix(255, 30)},${mix(255, 40)});${t > 0.55 ? 'color:#fff;' : ''}`; }
 function csCols(q) { return [...q.sT].filter(x => x[1][0] !== 0).sort((a, b) => Math.abs(b[1][0]) - Math.abs(a[1][0])).map(x => x[0]); }
 function csHtml() {
   const P = csSt(), q = csCompute(); S._cs = q;
   if (!q) return '<h2>Cuadro de doble entrada · Clientes por SKU</h2><p class="empty">Faltan las columnas Cliente o SKU en el Excel.</p>';
-  const {fd, sd, ad, gd, cl, sT, tot, opt} = q;
+  const {fd, sd, ad, gd, cl, sT, tot, opt, comp} = q, CD = csDto(comp);
   const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
   const skus = csCols(q), cols = P.cli.size || P.sku.size ? skus : skus.slice(0, P.nC);
   const qn = nrm(P.q || ''), nmC = v => clean(D.dims[cliDim].values[v]);
@@ -2144,7 +2147,7 @@ function csHtml() {
   const nRows = rows.length, show = rows.slice(0, P.nR); S._csShow = show.map(r => r.v);
   const refT = csDto(tot), ref = new Map(cols.map(s => [s, csDto(sT.get(s))]));
   const pf = v => isFinite(v) ? nf1.format(v * 100) + ' %' : '—';
-  const cell = (a, rf, cls, sub) => { const v = csDto(a); return !isFinite(v) ? `<td class="mxc mxe ${cls || ''}">·</td>` : `<td class="mxc ${cls || ''}" style="${isFinite(rf) ? mxColor(v, rf, 'dto') : ''}" title="Descuentos $ ${fmtS(Math.abs(a[1]), 'money')} ÷ Venta bruta $ ${fmtS(Math.abs(a[0]), 'money')} · ${nf0.format(a[2])} CAS"><span class="mxk">${pf(v)}</span>${sub ? `<span>${nf0.format(a[2])} CAS</span>` : ''}</td>`; };
+  const cell = (a, rf, cls, sub) => { const v = csDto(a); return !isFinite(v) ? `<td class="mxc mxe ${cls || ''}">·</td>` : `<td class="mxc ${cls || ''}" style="${csRed(v, CD)}" title="Descuentos $ ${fmtS(Math.abs(a[1]), 'money')} ÷ Venta bruta $ ${fmtS(Math.abs(a[0]), 'money')} · ${nf0.format(a[2])} CAS"><span class="mxk" ${csRed(v, CD).includes('#fff') ? 'style="color:#fff"' : ''}>${pf(v)}</span>${sub ? `<span ${csRed(v, CD).includes('#fff') ? 'style="color:#fff;opacity:.85"' : ''}>${nf0.format(a[2])} CAS</span>` : ''}</td>`; };
   const ic = kk => P.sort.k === String(kk) ? (P.sort.d > 0 ? ' ▲' : ' ▼') : '';
   const nf = P.ger.size + P.ag.size + P.cli.size + P.fam.size + P.sku.size;
   const sn = s => clean(D.dims[sd].values[s]);
@@ -2154,10 +2157,10 @@ function csHtml() {
   const foot = `<tr class="mxtot"><th class="mxs0">Total <small class="flat">${nf0.format(nRows)} clientes</small></th>${cell(tot, NaN, 'mxs1', true)}${cols.map(s => cell(sT.get(s), NaN)).join('')}</tr>`;
   return `<div class="hd"><div><h2>Cuadro de doble entrada · Clientes por SKU</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. En cada celda, el <b>descuento promedio</b> del cliente en ese SKU (descuentos ÷ venta bruta). Filtrá por gerencia, agente de ventas, cliente, familia o SKU: cada filtro achica las opciones del siguiente. Tocá la flechita ▸ de un cliente para abrirlo por mes; clic en el nombre para ver su ficha; clic en un título para ordenar.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-self:flex-start"><button class="btn" data-csx="1">Exportar a Excel</button></div></div>
   <div class="mxbar">${gd >= 0 ? csDD('ger', 'Gerencia', [...opt.ger], gd) : ''}${ad >= 0 ? csDD('ag', 'Agente de ventas', [...opt.ag], ad) : ''}${csDD('cli', 'Cliente', [...opt.cli], cliDim)}${fd >= 0 ? csDD('fam', 'Familia', [...opt.fam], fd) : ''}${csDD('sku', 'SKU', [...opt.sku], sd)}<button class="link" data-csclr="all" ${nf ? '' : 'disabled'}>Limpiar filtros</button><span class="mxsp"></span><button class="link" data-csop="1">Abrir todo por mes</button><button class="link" data-csop="0">Cerrar todo</button><input type="search" id="csQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
-  <div class="fks" style="margin-top:12px"><div class="fk"><span class="t">Descuento promedio</span><span class="v num">${pf(refT)}</span><span class="c"><span class="flat">$ ${fmtS(Math.abs(tot[1]), 'money')} de descuentos sobre $ ${fmtS(Math.abs(tot[0]), 'money')} de venta bruta</span></span></div><div class="fk"><span class="t">Clientes</span><span class="v num">${nf0.format(nRows)}</span></div><div class="fk"><span class="t">SKU</span><span class="v num">${nf0.format(skus.length)}</span></div></div>
+  <div class="fks" style="margin-top:12px"><div class="fk"><span class="t">Descuento promedio compañía</span><span class="v num">${pf(CD)}</span><span class="c"><span class="flat">toda la compañía, ${esc(sL(S.A))} ${esc(per)}. No cambia con ningún filtro; es la referencia para pintar de rojo</span></span></div><div class="fk"><span class="t">Descuento promedio${nf ? ' (con estos filtros)' : ''}</span><span class="v num">${pf(refT)}</span><span class="c"><span class="flat">$ ${fmtS(Math.abs(tot[1]), 'money')} de descuentos sobre $ ${fmtS(Math.abs(tot[0]), 'money')} de venta bruta</span></span></div><div class="fk"><span class="t">Clientes</span><span class="v num">${nf0.format(nRows)}</span></div><div class="fk"><span class="t">SKU</span><span class="v num">${nf0.format(skus.length)}</span></div></div>
   ${rows.length ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">${nRows > P.nR ? `<button class="link" data-csmore="r">Ver ${Math.min(50, nRows - P.nR)} clientes más (quedan ${nf0.format(nRows - P.nR)})</button>` : ''}${cols.length < skus.length ? `<button class="link" data-csmore="c">Ver ${Math.min(20, skus.length - cols.length)} SKU más (quedan ${nf0.format(skus.length - cols.length)})</button>` : ''}</div>
-  <p class="note">Mostrando ${nf0.format(show.length)} de ${nf0.format(nRows)} clientes y ${nf0.format(cols.length)} de ${nf0.format(skus.length)} SKU (los que más venden primero; si elegís clientes o SKU se muestran todos). Verde = el cliente tiene menos descuento que el promedio de ese SKU; rojo = más descuento. La última fila es el descuento promedio de cada SKU. Pasá el mouse por una celda para ver los descuentos, la venta bruta y los CAS.</p>` : '<p class="empty">Sin ventas con estos filtros.</p>'}`;
+  <p class="note">Mostrando ${nf0.format(show.length)} de ${nf0.format(nRows)} clientes y ${nf0.format(cols.length)} de ${nf0.format(skus.length)} SKU (los que más venden primero; si elegís clientes o SKU se muestran todos). <span style="background:rgba(200,30,40,.2);padding:0 4px;border-radius:4px">Rojo</span> = descuento mayor al promedio de la compañía (${pf(CD)}); cuanto más fuerte el rojo, más arriba está (rojo pleno = 10 puntos o más por encima). Sin color = igual o menor al promedio. La última fila es el descuento promedio de cada SKU. Pasá el mouse por una celda para ver los descuentos, la venta bruta y los CAS.</p>` : '<p class="empty">Sin ventas con estos filtros.</p>'}`;
 }
 // ===== Comparador de familias =====
 function cpSt() {
