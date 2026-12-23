@@ -2067,8 +2067,9 @@ function mxColor(v, ref, k) {
 }
 function mxCell(a, ref, cls) {
   if (!a || !a[4]) return `<td class="mxc ${cls || ''}"><span class="mxe">·</span></td>`;
-  const k = S.mxM, vals = ['dto','cc','tp'].filter(m => S.mxShow.has(m)).map(m => `<span class="${m === k ? 'mxk' : ''}" title="${MXM[m].l}">${MXM[m].f(mxVal(a, m))}</span>`).join('');
-  return `<td class="mxc ${cls || ''}" style="${mxColor(mxVal(a, k), mxVal(ref, k), k)}" title="${nf0.format(a[4])} operaciones · Fact. neta ${fmt(a[2], 'money')}">${vals}</td>`;
+  const k = S.mxM, st = k === 'dto' ? csRed(mxVal(a, 'dto'), S._mxCD) : k === 'cc' ? csRed(-mxVal(a, 'cc'), -S._mxCC) : mxColor(mxVal(a, k), mxVal(ref, k), k), wh = st.includes('#fff') ? ' style="color:#fff"' : '';
+  const vals = ['dto','cc','tp'].filter(m => S.mxShow.has(m)).map(m => `<span class="${m === k ? 'mxk' : ''}" title="${MXM[m].l}"${wh}>${MXM[m].f(mxVal(a, m))}</span>`).join('');
+  return `<td class="mxc ${cls || ''}" style="${st}" title="${nf0.format(a[4])} operaciones · Fact. neta ${fmt(a[2], 'money')}">${vals}</td>`;
 }
 function mxDD(key, label, values, dim) {
   const set = S.mx[key], sel = [...set].filter(v => values.includes(v) || true);
@@ -2076,7 +2077,7 @@ function mxDD(key, label, values, dim) {
   return `<details class="mxdd" data-mxdd="${key}"><summary>${label}${set.size ? ` <b>(${set.size})</b>` : ': todos'}</summary><div class="mxpop"><input type="search" placeholder="Buscar…" data-mxq="${key}" autocomplete="off"><div class="mxl">${list.map(x => `<label class="opt" data-nm="${esc(nrm(x.nm))}"><input type="checkbox" data-mxv="${key}" value="${x.v}" ${set.has(x.v) ? 'checked' : ''}> ${esc(x.nm)}</label>`).join('')}</div>${set.size ? `<button class="link" data-mxclr="${key}">Quitar selección</button>` : ''}</div></details>`;
 }
 function mxHtml() {
-  const q = mxCompute(); S._mx = q;
+  const q = mxCompute(); S._mx = q; S._mxCD = q && q.cT ? mxVal(q.cT, 'dto') : NaN; S._mxCC = q && q.cT ? mxVal(q.cT, 'cc') : NaN;
   if (!q) return '<h2>Cuadro de doble entrada</h2><p class="empty">Faltan las columnas Familia, SKU o Agente de ventas en el Excel.</p>';
   const {fd, sd, ad, fams, agT, tot, cT, agents, opt} = q; if (!S.mxShow.has(S.mxM)) { S.mxM = [...S.mxShow][0]; if (S.mxSort.k !== 'name') S.mxSort.k = S.mxM; } const k = S.mxM;
   const nf = S.mx.fam.size + S.mx.sku.size + S.mx.ag.size;
@@ -2097,7 +2098,7 @@ function mxHtml() {
   <button class="link" data-mxopen="all">Expandir todo</button><button class="link" data-mxopen="none">Contraer todo</button></div>
   <div class="fks f7" style="margin-top:12px">${kp}${[['Peso en facturación', tot[2], cT[2], 'money'], ['Peso en CAS', tot[5], cT[5], 'cas'], ['Peso en margen', tot[2] - tot[6], cT[2] - cT[6], 'money']].map(([l, a, b, u]) => `<div class="fk"><span class="t">${l}</span><span class="v num">${b ? nf1.format(a / b * 100) + ' %' : '—'}</span><span class="c">${u === 'cas' ? nf0.format(a) + ' CAS' : '$ ' + fmtS(a, 'money')} de <span class="nw">${u === 'cas' ? nf0.format(b) + ' CAS' : '$ ' + fmtS(b, 'money')}</span> (total compañía)</span></div>`).join('')}<div class="fk"><span class="t">Operaciones</span><span class="v num">${nf0.format(tot[4])}</span></div></div>
   ${fams.size ? `<div class="mxwrap"><table class="mxt0"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
-  <p class="note">Verde = mejor que el promedio de la columna, rojo = peor (en descuento, menos descuento es mejor). Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: Descuento = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta. Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
+  <p class="note">${S.mxM === 'dto' ? `<span style="background:rgb(232,182,185);padding:0 4px;border-radius:4px">Rojo</span> = descuento mayor al promedio de la compañía (<b>${nf1.format(S._mxCD * 100)} %</b>, toda la compañía en el período elegido, no cambia con ningún filtro); cuanto más fuerte el rojo, más arriba está (rojo pleno = 10 puntos o más por encima). Sin color = igual o menor al promedio.` : S.mxM === 'cc' ? `<span style="background:rgb(232,182,185);padding:0 4px;border-radius:4px">Rojo</span> = contribución menor al promedio de la compañía (<b>${nf1.format(S._mxCC * 100)} %</b>, toda la compañía en el período elegido, no cambia con ningún filtro); cuanto más fuerte el rojo, más abajo está (rojo pleno = 10 puntos o más por debajo). Sin color = igual o mayor al promedio.` : 'Verde = mejor que el promedio de la columna, rojo = peor.'} Además de estos filtros, el cuadro respeta todos los filtros de la barra de arriba (gerencia, canal, zona, cliente, marca, etc.). Los promedios son ponderados: Descuento = descuentos ÷ venta bruta; Contribución = contribución ÷ facturación neta. Clic en una familia para ver sus SKU; en un título para ordenar.</p>` : '<p class="empty">No hay operaciones con estos filtros.</p>'}`;
 }
 function mxRender() { const el = $('fmx'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.mxdd); const qv = {}; el.querySelectorAll('[data-mxq]').forEach(i => qv[i.dataset.mxq] = i.value); const sx = el.querySelector('.mxwrap') ? el.querySelector('.mxwrap').scrollLeft : 0; el.innerHTML = mxHtml(); open.forEach(k => { const d = el.querySelector(`details[data-mxdd="${k}"]`); if (d) { d.open = true; const i = d.querySelector('[data-mxq]'); if (qv[k]) { i.value = qv[k]; mxFilterList(i); } } }); const w = el.querySelector('.mxwrap'); if (w) w.scrollLeft = sx; }
 function mxFilterList(inp) { const qn = nrm(inp.value); inp.closest('.mxpop').querySelectorAll('.opt').forEach(l => l.hidden = qn && !l.dataset.nm.includes(qn)); }
