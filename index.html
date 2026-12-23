@@ -926,7 +926,7 @@ function kpiHtml(r, only, staticCards) {
     card('cc', 'Contribución', sd => tval(r, 'cc', sd), 'money'),
     card('totcli', 'Total de clientes', sd => cs.out[sd].tot, 'int', totNote),
     card('cli', 'Clientes compradores', sd => cs.out[sd].buy, 'int', 'compraron en el período'),
-    nbCards(r, staticCards, !(only && only.includes('totcli')))
+    nbCards(r, staticCards, !(only && (only.includes('totcli') || (only.includes('cli') && !only.includes('cas')))))
   ];
   return (only ? all.filter((x, i) => only.includes(['cas','fn','mb','cc','totcli','cli','nocli'][i])) : all).join('');
 }
@@ -1810,7 +1810,7 @@ function renderCli() {
   const app = $('app'), q = computeCli();
   if (S.client == null || S.client < 0) { const t = q.list.slice().sort((a, b) => b.fnA - a.fnA)[0]; S.client = t ? t.ci : -1; }
   cliFinding(q);
-  $('kpis').innerHTML = kpiHtml(compute(), ['totcli','cli','nocli'], true); $('kband').style.display = '';
+  $('kpis').innerHTML = kpiHtml(compute(), ['cli','nocli'], true); $('kband').style.display = '';
   if (app.dataset.built !== 'cli') {
     app.innerHTML = `<div id="iss"></div><section class="card" id="ficha"></section>
     <section class="card" id="par"></section>
