@@ -345,6 +345,7 @@ h4{margin:0 0 2px;font-size:16px;font-family:"Inter Tight",Inter,sans-serif}
 .si .val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .abcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .abcbox{border-left:4px solid;background:var(--panel);border-radius:8px;padding:10px 12px;display:grid;gap:1px;font-size:14px}
+.cpslots{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.cpslot{display:flex;gap:8px;align-items:center;border:2px solid;border-radius:12px;padding:6px 10px;background:var(--card,#fff)}.cpslot select{font:inherit;font-weight:700;border:0;background:transparent;max-width:220px}.cpn{color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.cpsegs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.cpseg{font:inherit;text-align:left;border:1px solid var(--line,#e5dde0);background:var(--card,#fff);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;color:inherit}.cpseg:hover{filter:brightness(.97)}.cpseg.on{box-shadow:0 0 0 2px var(--wine) inset;background:#fbf3f5}.cpseg .v{font-size:22px;font-weight:800}.cpseg .t{font-size:13px;line-height:1.3}.cpno{color:var(--down,#b42318)}
 .abcbox>b{font-size:22px;font-family:"Inter Tight",Inter,sans-serif}
 svg text.ql{font-size:12px;font-weight:700;fill:var(--up);opacity:.8}
 svg text.ql.dn{fill:var(--down)}
@@ -1973,7 +1974,8 @@ function renderFam() {
     <section class="card" id="fshare"></section>
     <section class="card" id="flst"></section>
     <section class="card" id="fmx"></section>
-    <section class="card" id="fcs"></section>`;
+    <section class="card" id="fcs"></section>
+    <section class="card" id="fcp"></section>`;
     app.dataset.built = 'fam';
     new ResizeObserver(() => { if (S.tab === 'fam') drawFamChart(); }).observe($('fficha'));
   }
@@ -1983,7 +1985,7 @@ function renderFam() {
   $('fshare').innerHTML = famShareHtml(q);
   $('fheat').innerHTML = famHeatHtml(q);
   S._fqv = (S._fqv || 0) + 1; $('flst').innerHTML = famListHtml(q);
-  mxRender(); csRender();
+  mxRender(); csRender(); cpRender();
 }
 function drawFamChart() { const svg = $('famChart'); if (!svg || !S._famMon) return; drawBarsTo(svg, S.B >= 0 ? S._famMon : [S._famMon[0]], S.famM === 'fn' ? 'money' : 'int'); }
 function openFam(v) { S.fam = v; S.fdim = 'familia'; render(); const f = $('fficha'); if (f) f.scrollIntoView({behavior:'smooth', block:'start'}); }
@@ -2152,6 +2154,100 @@ function csHtml() {
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">${nRows > P.nR ? `<button class="link" data-csmore="r">Ver ${Math.min(50, nRows - P.nR)} clientes más (quedan ${nf0.format(nRows - P.nR)})</button>` : ''}${!P.cli.size && skus.length > P.nC ? `<button class="link" data-csmore="c">Ver ${Math.min(20, skus.length - P.nC)} SKU más (quedan ${nf0.format(skus.length - P.nC)})</button>` : ''}</div>
   <p class="note">Mostrando ${nf0.format(show.length)} de ${nf0.format(nRows)} clientes y ${nf0.format(cols.length)} de ${nf0.format(skus.length)} SKU. Más oscuro = más CAS dentro de ese SKU. El Excel trae todos los clientes y todos los SKU.</p>` : '<p class="empty">Sin ventas con estos filtros.</p>'}`;
 }
+// ===== Comparador de familias =====
+function cpSt() {
+  if (S.cp) return S.cp;
+  const fd = dimOf('familia'); let fams = [];
+  if (fd >= 0) { const t = new Float64Array(D.dims[fd].values.length), c = D.cols; for (let i = 0; i < c.s.length; i++) if (c.s[i] === S.A) t[c.d[fd][i]] += c.x[0][i]; fams = [...t.keys()].sort((a, b) => t[b] - t[a]).slice(0, 2); }
+  return (S.cp = {fams, sku: [new Set(), new Set(), new Set()], ger: new Set(), ag: new Set(), seg: 'all', q: '', n: 50});
+}
+function cpCompute() {
+  const fd = dimOf('familia'), sd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'), ad = dimOf('ag de ventas'), gd = dimOf('gerencia');
+  if (fd < 0 || cliDim < 0) return null;
+  const P = cpSt(), k = P.fams.length, c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths();
+  const slot = new Map(P.fams.map((f, j) => [f, j]));
+  const cl = new Map(), opt = {ger: new Set(), ag: new Set(), sku: P.fams.map(() => new Set())};
+  rows: for (let i = 0; i < n; i++) {
+    if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
+    for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
+    const j = slot.get(c.d[fd][i]); if (j === undefined) continue;
+    const gv = gd >= 0 ? c.d[gd][i] : -1, av = ad >= 0 ? c.d[ad][i] : -1, sv = sd >= 0 ? c.d[sd][i] : -1;
+    if (gd >= 0) opt.ger.add(gv); if (P.ger.size && !P.ger.has(gv)) continue;
+    if (ad >= 0) opt.ag.add(av); if (P.ag.size && !P.ag.has(av)) continue;
+    if (sd >= 0) { opt.sku[j].add(sv); if (P.sku[j].size && !P.sku[j].has(sv)) continue; }
+    const ci = c.d[cliDim][i]; let o = cl.get(ci); if (!o) { o = {i: ci, cas: new Float64Array(k), fn: new Float64Array(k)}; cl.set(ci, o); }
+    o.cas[j] += X[0][i]; o.fn[j] += X[3][i];
+  }
+  const L = [...cl.values()].map(o => { let m = 0; for (let j = 0; j < k; j++) if (o.cas[j] > 0) m |= 1 << j; o.mask = m; o.tot = o.cas.reduce((a, b) => a + Math.max(0, b), 0); return o; }).filter(o => o.mask);
+  return {fd, sd, ad, gd, k, L, opt};
+}
+function cpDD(key, label, values, dim, set) {
+  const list = values.map(v => ({v, nm: clean(D.dims[dim].values[v])})).sort((p, q) => p.nm.localeCompare(q.nm));
+  return `<details class="mxdd" data-cpdd="${key}"><summary>${label}${set.size ? ` <b>(${set.size})</b>` : ': todos'}</summary><div class="mxpop"><input type="search" placeholder="Buscar…" data-cpq="${key}" autocomplete="off"><div class="mxl">${list.map(x => `<label class="opt" data-nm="${esc(nrm(x.nm))}"><input type="checkbox" data-cpv="${key}" value="${x.v}" ${set.has(x.v) ? 'checked' : ''}> ${esc(x.nm)}</label>`).join('')}</div>${set.size ? `<button class="link" data-cpclr="${key}">Quitar selección</button>` : ''}</div></details>`;
+}
+const CP_COL = ['#7a0f2e', '#1f6f8b', '#b7791f'];
+function cpHtml() {
+  const P = cpSt(), q = cpCompute(); S._cp = q;
+  if (!q) return '<h2>Comparador de familias</h2><p class="empty">Faltan las columnas Cliente o Familia en el Excel.</p>';
+  const {fd, sd, ad, gd, k, L, opt} = q, F = P.fams, fn = j => clean(D.dims[fd].values[F[j]]);
+  const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
+  const allF = [...new Set(D.cols.d[fd])].filter(v => D.dims[fd].values[v] != null && clean(D.dims[fd].values[v])).sort((a, b) => clean(D.dims[fd].values[a]).localeCompare(clean(D.dims[fd].values[b])));
+  const lab = j => `<b style="color:${CP_COL[j]}">${esc(fn(j))}</b>${P.sku[j].size ? ` <small class="flat">(${P.sku[j].size} SKU)</small>` : ''}`;
+  const slots = F.map((f, j) => `<div class="cpslot" style="border-color:${CP_COL[j]}"><span class="cpn" style="background:${CP_COL[j]}">${j + 1}</span><select data-cpf="${j}">${allF.map(v => `<option value="${v}" ${v === f ? 'selected' : ''} ${v !== f && F.includes(v) ? 'disabled' : ''}>${esc(clean(D.dims[fd].values[v]))}</option>`).join('')}</select>${sd >= 0 ? cpDD('sku' + j, 'SKU', [...opt.sku[j]], sd, P.sku[j]) : ''}${k > 2 ? `<button class="link" data-cpdel="${j}" title="Sacar esta familia">✕</button>` : ''}</div>`).join('') + (k < 3 ? `<button class="btn" data-cpadd="1">+ Agregar una familia</button>` : '');
+  // segmentos
+  const full = (1 << k) - 1, segs = []; for (let m = full; m >= 1; m--) segs.push(m);
+  segs.sort((a, b) => (popc(b) - popc(a)) || (a - b));
+  function popc(m) { let t = 0; while (m) { t += m & 1; m >>= 1; } return t; }
+  const segName = m => { const yes = [], no = []; for (let j = 0; j < k; j++) (m >> j & 1 ? yes : no).push(j); return (yes.length === k ? (k === 2 ? 'Compran las dos' : 'Compran las tres') : 'Compran ' + yes.map(lab).join(' y ')) + (no.length ? ` <span class="cpno">· no compran ${no.map(lab).join(' ni ')}</span>` : ''); };
+  const cnt = m => L.filter(o => o.mask === m), buyers = j => L.filter(o => o.mask >> j & 1);
+  const segT = segs.map(m => { const a = cnt(m); return `<button class="cpseg ${P.seg === m ? 'on' : ''}" data-cpseg="${m}"><span class="v num">${nf0.format(a.length)}</span><span class="t">${segName(m)}</span></button>`; }).join('');
+  const famT = F.map((f, j) => { const b = buyers(j), cas = b.reduce((t, o) => t + o.cas[j], 0); return `<div class="fk" style="border-left:4px solid ${CP_COL[j]}"><span class="t">Compradores de ${esc(fn(j))}${P.sku[j].size ? ' (SKU elegidos)' : ''}</span><span class="v num">${nf0.format(b.length)}</span><span class="c"><span class="flat">${fmt(cas, 'int')} CAS</span></span></div>`; }).join('');
+  // lista
+  const qn = nrm(P.q || '');
+  let rows = (P.seg === 'all' ? L : L.filter(o => o.mask === +P.seg)).filter(o => !qn || nrm(D.dims[cliDim].values[o.i]).includes(qn));
+  const sk = P.sort || 'tot', sd2 = P.sortD || -1;
+  rows.sort((a, b) => sd2 * ((sk === 'tot' ? a.tot - b.tot : a.cas[+sk] - b.cas[+sk])) || (b.tot - a.tot));
+  const show = rows.slice(0, P.n), ic = x => String(sk) === String(x) ? (sd2 > 0 ? ' ▲' : ' ▼') : '';
+  const cell = (o, j) => o.cas[j] > 0 ? `<td class="r"><b>${fmt(o.cas[j], 'int')}</b> <small class="flat">CAS</small></td>` : `<td class="r"><span class="d down">no compra</span></td>`;
+  const segTitle = P.seg === 'all' ? `Todos los que compran alguna de las ${k} familias` : segName(+P.seg);
+  return `<div class="hd"><div><h2>Comparador de familias</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. Elegí 2 o 3 familias y, si querés, dentro de cada una solo algunos SKU: te muestra quién compra cada una y quién compra una y no la otra.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-cpx="1">Descargar Excel</button></div></div>
+  <div class="cpslots">${slots}</div>
+  <div class="mxbar" style="margin-top:10px">${gd >= 0 ? cpDD('ger', 'Gerencia', [...opt.ger], gd, P.ger) : ''}${ad >= 0 ? cpDD('ag', 'Agente de ventas', [...opt.ag], ad, P.ag) : ''}${P.ger.size + P.ag.size ? '<button class="link" data-cpclr="gag">Limpiar filtros</button>' : ''}</div>
+  <div class="fks" style="margin-top:12px">${famT}<div class="fk"><span class="t">Compran alguna</span><span class="v num">${nf0.format(L.length)}</span><span class="c"><span class="flat">clientes</span></span></div></div>
+  <p class="sub" style="margin:14px 0 6px"><b>Tocá un grupo para ver quiénes son:</b></p>
+  <div class="cpsegs"><button class="cpseg ${P.seg === 'all' ? 'on' : ''}" data-cpseg="all"><span class="v num">${nf0.format(L.length)}</span><span class="t">Todos</span></button>${segT}</div>
+  <h3 style="margin:16px 0 6px">${segTitle} <small class="flat">· ${nf0.format(rows.length)} clientes</small></h3>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:6px"><input type="search" id="cpQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
+  ${rows.length ? `<div class="scroll cmp"><table class="tbl"><thead><tr>${preTh()}${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>
+  ${show.map(o => `<tr data-open="${o.i}" style="cursor:pointer" title="Ver la ficha del cliente">${preTd(o.i)}${F.map((f, j) => cell(o, j)).join('')}<td class="r">${fmt(o.tot, 'int')}</td></tr>`).join('')}</tbody></table></div>
+  ${rows.length > P.n ? `<button class="link more" data-cpmore="1">Ver ${Math.min(50, rows.length - P.n)} más (quedan ${nf0.format(rows.length - P.n)})</button>` : ''}` : '<p class="empty">No hay clientes en este grupo.</p>'}
+  <p class="note">"Compra" = tiene CAS mayor a cero de esa familia (o de los SKU elegidos) en el período. Los grupos no se superponen: cada cliente está en uno solo. Clic en un cliente para ver su ficha.</p>`;
+}
+function cpRender() { const el = $('fcp'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.cpdd); const foc = document.activeElement && document.activeElement.id === 'cpQ', pos = foc ? document.activeElement.selectionStart : 0; el.innerHTML = cpHtml(); open.forEach(k => { const d = el.querySelector(`details[data-cpdd="${k}"]`); if (d) d.open = true; }); if (foc) { const i = $('cpQ'); i.focus(); i.setSelectionRange(pos, pos); } }
+function cpExport() {
+  const q = S._cp; if (!q) return; const P = S.cp, F = P.fams, fn = j => clean(D.dims[q.fd].values[F[j]]), B = v => ({v, s: 1}), N = v => ({v, s: 2});
+  const sn = m => { const y = [], no = []; for (let j = 0; j < q.k; j++) (m >> j & 1 ? y : no).push(fn(j)); return 'Compra ' + y.join(' y ') + (no.length ? ' · no compra ' + no.join(' ni ') : ''); };
+  const out = [[{v: `Comparador de familias · ${sL(S.A)} · ${F.map((f, j) => fn(j) + (P.sku[j].size ? ` (${P.sku[j].size} SKU)` : '')).join(' vs ')}`, s: 5}], [], [B('Código'), B('Cliente'), B('Gerencia'), B('Agente de ventas'), B('Canal'), B('Grupo'), ...F.map((f, j) => B('CAS ' + fn(j))), B('Total CAS')]];
+  q.L.slice().sort((a, b) => b.mask - a.mask || b.tot - a.tot).forEach(o => out.push([code(D.dims[cliDim].values[o.i]) || '', clean(D.dims[cliDim].values[o.i]).replace(/^\s*\d+\s*/, ''), cInfo(o.i, 'gerencia'), cInfo(o.i, 'ag de ventas'), cInfo(o.i, 'canal'), sn(o.mask), ...F.map((f, j) => o.cas[j] > 0 ? N(Math.round(o.cas[j])) : 'no compra'), N(Math.round(o.tot))]));
+  const blob = xlsxBlob([{name: 'Comparador', rows: out, widths: [10, 40, 20, 28, 16, 50, 14, 14, 14, 12]}]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Comparador de familias ${sL(S.A).replace('/', '-')}.xlsx`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('app').addEventListener('click', e => {
+  if (S.tab !== 'fam') return; const t = e.target; if (!t.closest('#fcp')) return; const P = cpSt();
+  const sg = t.closest('[data-cpseg]'); if (sg) { const v = sg.dataset.cpseg; P.seg = v === 'all' ? 'all' : (P.seg === +v ? 'all' : +v); P.n = 50; cpRender(); return; }
+  const so = t.closest('[data-cpsort]'); if (so) { const v = so.dataset.cpsort; if (String(P.sort || 'tot') === v) P.sortD = -(P.sortD || -1); else { P.sort = v; P.sortD = -1; } cpRender(); return; }
+  if (t.closest('[data-cpmore]')) { P.n += 50; cpRender(); return; }
+  if (t.closest('[data-cpx]')) { cpExport(); return; }
+  if (t.closest('[data-cpadd]')) { const q = S._cp; const used = new Set(P.fams); const fd = q.fd, tt = new Float64Array(D.dims[fd].values.length), c = D.cols; for (let i = 0; i < c.s.length; i++) if (c.s[i] === S.A) tt[c.d[fd][i]] += c.x[0][i]; const nx = [...tt.keys()].filter(v => !used.has(v) && tt[v] > 0).sort((a, b) => tt[b] - tt[a])[0]; if (nx != null) { P.fams.push(nx); P.sku[P.fams.length - 1] = new Set(); } P.seg = 'all'; cpRender(); return; }
+  const dl = t.closest('[data-cpdel]'); if (dl) { const j = +dl.dataset.cpdel; P.fams.splice(j, 1); P.sku.splice(j, 1); P.sku.push(new Set()); P.seg = 'all'; P.sort = 'tot'; cpRender(); return; }
+  const cc = t.closest('[data-cpclr]'); if (cc) { const kk = cc.dataset.cpclr; if (kk === 'gag') { P.ger.clear(); P.ag.clear(); } else if (kk.startsWith('sku')) P.sku[+kk.slice(3)].clear(); else P[kk].clear(); P.seg = 'all'; cpRender(); return; }
+});
+$('app').addEventListener('change', e => {
+  const t = e.target; if (!t.closest || !t.closest('#fcp')) return; const P = cpSt();
+  if (t.dataset.cpf != null) { const j = +t.dataset.cpf; P.fams[j] = +t.value; P.sku[j] = new Set(); P.seg = 'all'; cpRender(); return; }
+  if (t.dataset.cpv) { const kk = t.dataset.cpv, set = kk.startsWith('sku') ? P.sku[+kk.slice(3)] : P[kk], v = +t.value; t.checked ? set.add(v) : set.delete(v); P.seg = 'all'; cpRender(); }
+});
+$('app').addEventListener('input', e => { if (e.target.dataset && e.target.dataset.cpq) mxFilterList(e.target); if (e.target.id === 'cpQ') { const P = cpSt(); P.q = e.target.value; P.n = 50; clearTimeout(S._cpT); S._cpT = setTimeout(cpRender, 200); } });
 function csRender() { const el = $('fcs'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.csdd); const w0 = el.querySelector('.mxwrap'), sx = w0 ? w0.scrollLeft : 0, foc = document.activeElement && document.activeElement.id === 'csQ', pos = foc ? document.activeElement.selectionStart : 0; el.innerHTML = csHtml(); open.forEach(k => { const d = el.querySelector(`details[data-csdd="${k}"]`); if (d) d.open = true; }); const w = el.querySelector('.mxwrap'); if (w) w.scrollLeft = sx; if (foc) { const i = $('csQ'); i.focus(); i.setSelectionRange(pos, pos); } }
 function csExport() {
   const q = S._cs; if (!q) return; const {sd, ad, cl, skT} = q, P = csSt(), mi = 0;
