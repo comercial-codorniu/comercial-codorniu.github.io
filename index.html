@@ -2165,19 +2165,22 @@ function cpCompute() {
   const fd = dimOf('familia'), sd = dimOf('sku') >= 0 ? dimOf('sku') : dimOf('articulo'), ad = dimOf('ag de ventas'), gd = dimOf('gerencia'), cd = dimOf('canal');
   if (fd < 0 || cliDim < 0) return null;
   const P = cpSt(), k = P.fams.length, c = D.cols, n = c.s.length, X = c.x, fl = filterList(-1), am = activeMonths();
-  P.fams.forEach((f, j) => { if (!P.sku[j]) P.sku[j] = new Set(); }); const slot = new Map(P.fams.map((f, j) => [f, j]));
+  P.fams.forEach((f, j) => { if (!P.sku[j]) P.sku[j] = new Set(); }); const slot = new Map(); P.fams.forEach((f, j) => { if (!slot.has(f)) slot.set(f, []); slot.get(f).push(j); });
   const cl = new Map(), opt = {ger: new Set(), ca: new Set(), ag: new Set(), sku: P.fams.map(() => new Set())};
   rows: for (let i = 0; i < n; i++) {
     if (c.s[i] !== S.A || !am.has(c.m[i])) continue;
     for (let f = 0; f < fl.length; f++) if (!fl[f][1][fl[f][0][i]]) continue rows;
-    const j = slot.get(c.d[fd][i]); if (j === undefined) continue;
+    const js = slot.get(c.d[fd][i]); if (js === undefined) continue;
     const gv = gd >= 0 ? c.d[gd][i] : -1, av = ad >= 0 ? c.d[ad][i] : -1, sv = sd >= 0 ? c.d[sd][i] : -1;
     if (gd >= 0) opt.ger.add(gv); if (P.ger.size && !P.ger.has(gv)) continue;
     const cv = cd >= 0 ? c.d[cd][i] : -1; if (cd >= 0) opt.ca.add(cv); if (P.ca.size && !P.ca.has(cv)) continue;
     if (ad >= 0) opt.ag.add(av); if (P.ag.size && !P.ag.has(av)) continue;
-    if (sd >= 0) { opt.sku[j].add(sv); if (P.sku[j].size && !P.sku[j].has(sv)) continue; }
-    const ci = c.d[cliDim][i]; let o = cl.get(ci); if (!o) { o = {i: ci, cas: new Float64Array(k), fn: new Float64Array(k)}; cl.set(ci, o); }
-    o.cas[j] += X[0][i]; o.fn[j] += X[3][i];
+    const ci = c.d[cliDim][i];
+    for (const j of js) {
+      if (sd >= 0) { opt.sku[j].add(sv); if (P.sku[j].size && !P.sku[j].has(sv)) continue; }
+      let o = cl.get(ci); if (!o) { o = {i: ci, cas: new Float64Array(k), fn: new Float64Array(k)}; cl.set(ci, o); }
+      o.cas[j] += X[0][i]; o.fn[j] += X[3][i];
+    }
   }
   const L = [...cl.values()].map(o => { let m = 0; for (let j = 0; j < k; j++) if (o.cas[j] > 0) m |= 1 << j; o.mask = m; o.tot = o.cas.reduce((a, b) => a + Math.max(0, b), 0); return o; }).filter(o => o.mask);
   return {fd, sd, ad, gd, cd, k, L, opt};
@@ -2190,11 +2193,11 @@ const CP_COL = ['#7a0f2e', '#1f6f8b', '#b7791f', '#2f855a', '#6b46c1', '#c05621'
 function cpHtml() {
   const P = cpSt(), q = cpCompute(); S._cp = q;
   if (!q) return '<h2>Comparador de familias</h2><p class="empty">Faltan las columnas Cliente o Familia en el Excel.</p>';
-  const {fd, sd, ad, gd, cd, k, L, opt} = q, F = P.fams, fn = j => clean(D.dims[fd].values[F[j]]);
+  const {fd, sd, ad, gd, cd, k, L, opt} = q, F = P.fams, fn = j => cpName(q, j);
   const ms = [...activeMonths()].sort((a, b) => a - b), per = ms.length === 12 ? 'full year' : ms.length === 1 ? MESL[ms[0] - 1] : MES[ms[0] - 1].toLowerCase() + '–' + MES[ms[ms.length - 1] - 1].toLowerCase();
   const allF = [...new Set(D.cols.d[fd])].filter(v => D.dims[fd].values[v] != null && clean(D.dims[fd].values[v])).sort((a, b) => clean(D.dims[fd].values[a]).localeCompare(clean(D.dims[fd].values[b])));
-  const lab = j => `<b style="color:${CP_COL[j]}">${esc(fn(j))}</b>${P.sku[j].size ? ` <small class="flat">(${P.sku[j].size} SKU)</small>` : ''}`;
-  const slots = F.map((f, j) => `<div class="cpslot" style="border-color:${CP_COL[j]}"><span class="cpn" style="background:${CP_COL[j]}">${j + 1}</span><select data-cpf="${j}">${allF.map(v => `<option value="${v}" ${v === f ? 'selected' : ''} ${v !== f && F.includes(v) ? 'disabled' : ''}>${esc(clean(D.dims[fd].values[v]))}</option>`).join('')}</select>${sd >= 0 ? cpDD('sku' + j, 'SKU', [...opt.sku[j]], sd, P.sku[j]) : ''}${k > 2 ? `<button class="link" data-cpdel="${j}" title="Sacar esta familia">✕</button>` : ''}</div>`).join('') + (k < allF.length ? `<button class="btn" data-cpadd="1">+ Agregar una familia</button>` : '');
+  const lab = j => `<b style="color:${CP_COL[j % CP_COL.length]}">${esc(fn(j))}</b>`;
+  const slots = F.map((f, j) => `<div class="cpslot" style="border-color:${CP_COL[j % CP_COL.length]}"><span class="cpn" style="background:${CP_COL[j % CP_COL.length]}">${j + 1}</span><select data-cpf="${j}">${allF.map(v => `<option value="${v}" ${v === f ? 'selected' : ''}>${esc(clean(D.dims[fd].values[v]))}</option>`).join('')}</select>${sd >= 0 ? cpDD('sku' + j, 'SKU', [...opt.sku[j]], sd, P.sku[j]) : ''}${k > 2 ? `<button class="link" data-cpdel="${j}" title="Sacar esta familia">✕</button>` : ''}</div>`).join('') + (k < allF.length ? `<button class="btn" data-cpadd="1">+ Agregar una familia</button>` : '');
   // segmentos
   const full = (1 << k) - 1, segN = new Map(); L.forEach(o => segN.set(o.mask, (segN.get(o.mask) || 0) + 1));
   const segs = k <= 3 ? (() => { const a = []; for (let m = full; m >= 1; m--) a.push(m); return a.sort((x, y) => (popc(y) - popc(x)) || (x - y)); })() : [...segN.keys()].sort((x, y) => (popc(y) - popc(x)) || (segN.get(y) - segN.get(x)));
@@ -2203,7 +2206,7 @@ function cpHtml() {
   const cnt = m => L.filter(o => o.mask === m), buyers = j => L.filter(o => o.mask >> j & 1);
   const MAXS = 16, segV = P.allSeg || segs.length <= MAXS ? segs : segs.slice(0, MAXS - 1);
   const segT = segV.map(m => { const a = cnt(m); return `<button class="cpseg ${P.seg === m ? 'on' : ''}" data-cpseg="${m}"><span class="v num">${nf0.format(a.length)}</span><span class="t">${segName(m)}</span></button>`; }).join('');
-  const famT = F.map((f, j) => { const b = buyers(j), cas = b.reduce((t, o) => t + o.cas[j], 0); return `<div class="fk" style="border-left:4px solid ${CP_COL[j]}"><span class="t">Compradores de ${esc(fn(j))}${P.sku[j].size ? ' (SKU elegidos)' : ''}</span><span class="v num">${nf0.format(b.length)}</span><span class="c"><span class="flat">${fmt(cas, 'int')} CAS</span></span></div>`; }).join('');
+  const famT = F.map((f, j) => { const b = buyers(j), cas = b.reduce((t, o) => t + o.cas[j], 0); return `<div class="fk" style="border-left:4px solid ${CP_COL[j % CP_COL.length]}"><span class="t">Compradores de ${esc(fn(j))}</span><span class="v num">${nf0.format(b.length)}</span><span class="c"><span class="flat">${fmt(cas, 'int')} CAS</span></span></div>`; }).join('');
   // lista
   const qn = nrm(P.q || '');
   let rows = (P.seg === 'all' ? L : L.filter(o => o.mask === +P.seg)).filter(o => !qn || nrm(D.dims[cliDim].values[o.i]).includes(qn));
@@ -2211,8 +2214,8 @@ function cpHtml() {
   rows.sort((a, b) => sd2 * ((sk === 'tot' ? a.tot - b.tot : a.cas[+sk] - b.cas[+sk])) || (b.tot - a.tot));
   const show = rows.slice(0, P.n), ic = x => String(sk) === String(x) ? (sd2 > 0 ? ' ▲' : ' ▼') : '';
   const cell = (o, j) => o.cas[j] > 0 ? `<td class="r"><b>${fmt(o.cas[j], 'int')}</b> <small class="flat">CAS</small></td>` : `<td class="r"><span class="d down">no compra</span></td>`;
-  const segTitle = P.seg === 'all' ? `Todos los que compran alguna de las ${k} familias` : segName(+P.seg);
-  return `<div class="hd"><div><h2>Comparador de familias</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. Elegí 2 o más familias y, si querés, dentro de cada una solo algunos SKU: te muestra quién compra cada una y quién compra una y no la otra.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-cpx="1">Descargar Excel</button></div></div>
+  const segTitle = P.seg === 'all' ? `Todos los que compran alguna de las ${k} opciones elegidas` : segName(+P.seg);
+  return `<div class="hd"><div><h2>Comparador de familias</h2><p class="sub">${esc(sL(S.A))} · ${esc(per)} (se cambia con Temporada, Período y Meses de arriba). También respeta los filtros de arriba. Elegí 2 o más familias y, si querés, dentro de cada una solo algunos SKU (podés repetir la misma familia con distintos SKU para compararlos entre sí): te muestra quién compra cada una y quién compra una y no la otra.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-cpx="1">Descargar Excel</button></div></div>
   <div class="cpslots">${slots}</div>
   <div class="mxbar" style="margin-top:10px">${gd >= 0 ? cpDD('ger', 'Gerencia', [...opt.ger], gd, P.ger) : ''}${cd >= 0 ? cpDD('ca', 'Canal', [...opt.ca], cd, P.ca) : ''}${ad >= 0 ? cpDD('ag', 'Agente de ventas', [...opt.ag], ad, P.ag) : ''}${P.ger.size + P.ca.size + P.ag.size ? '<button class="link" data-cpclr="gag">Limpiar filtros</button>' : ''}</div>
   ${(() => { const ch = [['ger', gd, 'Gerencia'], ['ca', cd, 'Canal'], ['ag', ad, 'Agente']].filter(([kk, di]) => di >= 0 && P[kk].size).map(([kk, di, l]) => `<span class="cpchip"><b>${l}:</b> ${[...P[kk]].map(v => esc(clean(D.dims[di].values[v]))).join(', ')} <button class="link" data-cpclr="${kk}" title="Quitar">✕</button></span>`); return ch.length ? `<div class="cpchips">Filtrando por ${ch.join('')}</div>` : ''; })()}
@@ -2221,16 +2224,22 @@ function cpHtml() {
   <div class="cpsegs"><button class="cpseg ${P.seg === 'all' ? 'on' : ''}" data-cpseg="all"><span class="v num">${nf0.format(L.length)}</span><span class="t">Todos</span></button>${segT}${segs.length > MAXS ? `<button class="cpseg" data-cpsegall="1"><span class="v num">${P.allSeg ? '−' : '+' + nf0.format(segs.length - segV.length)}</span><span class="t">${P.allSeg ? 'Ver menos grupos' : 'Ver todos los grupos'}</span></button>` : ''}</div>${k > 3 ? `<p class="note" style="margin:6px 0 0">Con ${k} familias se muestran solo los grupos que tienen clientes (${nf0.format(segs.length)} grupos), de más familias compradas a menos.</p>` : ''}
   <h3 style="margin:16px 0 6px">${segTitle} <small class="flat">· ${nf0.format(rows.length)} clientes</small></h3>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><button class="link" data-cpcols="1">${P.cols ? '▾ Ocultar gerencia, agente y canal' : '▸ Ver gerencia, agente y canal'}</button><input type="search" id="cpQ" class="srch" placeholder="Buscar cliente o código…" value="${esc(P.q || '')}" autocomplete="off"></div>
-  ${rows.length ? `<div class="scroll cmp"><table class="tbl"><thead><tr>${P.cols ? preTh() : '<th><button>Cliente</button></th>'}${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>
+  ${rows.length ? `<div class="scroll cmp"><table class="tbl"><thead><tr>${P.cols ? preTh() : '<th><button>Cliente</button></th>'}${F.map((f, j) => `<th class="r"><button data-cpsort="${j}" style="color:${CP_COL[j % CP_COL.length]}">${esc(fn(j))}${ic(j)}</button></th>`).join('')}<th class="r"><button data-cpsort="tot">Total CAS${ic('tot')}</button></th></tr></thead><tbody>
   ${show.map(o => `<tr data-open="${o.i}" style="cursor:pointer" title="${esc([cInfo(o.i, 'gerencia'), cInfo(o.i, 'ag de ventas'), cInfo(o.i, 'canal')].filter(Boolean).join(' · '))} · ver la ficha del cliente">${P.cols ? preTd(o.i) : `<td class="nm"><span class="flat" style="font-size:12px">${esc(code(D.dims[cliDim].values[o.i]) || '')}</span> ${esc(clean(D.dims[cliDim].values[o.i]).replace(/^\s*\d+\s*/, ''))}</td>`}${F.map((f, j) => cell(o, j)).join('')}<td class="r">${fmt(o.tot, 'int')}</td></tr>`).join('')}</tbody></table></div>
   ${rows.length > P.n ? `<button class="link more" data-cpmore="1">Ver ${Math.min(50, rows.length - P.n)} más (quedan ${nf0.format(rows.length - P.n)})</button>` : ''}` : '<p class="empty">No hay clientes en este grupo.</p>'}
   <p class="note">"Compra" = tiene CAS mayor a cero de esa familia (o de los SKU elegidos) en el período. Los grupos no se superponen: cada cliente está en uno solo. Clic en un cliente para ver su ficha.</p>`;
 }
 function cpRender() { const el = $('fcp'); if (!el) return; const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.cpdd); const foc = document.activeElement && document.activeElement.id === 'cpQ', pos = foc ? document.activeElement.selectionStart : 0; el.innerHTML = cpHtml(); open.forEach(k => { const d = el.querySelector(`details[data-cpdd="${k}"]`); if (d) d.open = true; }); if (foc) { const i = $('cpQ'); i.focus(); i.setSelectionRange(pos, pos); } }
+function cpName(q, j) {
+  const P = S.cp, F = P.fams, f = clean(D.dims[q.fd].values[F[j]]), sk = P.sku[j] || new Set(), dup = F.filter(x => x === F[j]).length > 1;
+  if (!sk.size) return dup ? f + ' (todos los SKU)' : f;
+  if (sk.size === 1 && q.sd >= 0) return clean(D.dims[q.sd].values[[...sk][0]]).replace(/^V SEPTIMA /i, '');
+  return `${f} (${sk.size} SKU)`;
+}
 function cpExport() {
-  const q = S._cp; if (!q) return; const P = S.cp, F = P.fams, fn = j => clean(D.dims[q.fd].values[F[j]]), B = v => ({v, s: 1}), N = v => ({v, s: 2});
+  const q = S._cp; if (!q) return; const P = S.cp, F = P.fams, fn = j => cpName(q, j), B = v => ({v, s: 1}), N = v => ({v, s: 2});
   const sn = m => { const y = [], no = []; for (let j = 0; j < q.k; j++) (m >> j & 1 ? y : no).push(fn(j)); return 'Compra ' + y.join(' y ') + (no.length ? ' · no compra ' + no.join(' ni ') : ''); };
-  const out = [[{v: `Comparador de familias · ${sL(S.A)} · ${F.map((f, j) => fn(j) + (P.sku[j].size ? ` (${P.sku[j].size} SKU)` : '')).join(' vs ')}`, s: 5}], [], [B('Código'), B('Cliente'), B('Gerencia'), B('Agente de ventas'), B('Canal'), B('Grupo'), ...F.map((f, j) => B('CAS ' + fn(j))), B('Total CAS')]];
+  const out = [[{v: `Comparador de familias · ${sL(S.A)} · ${F.map((f, j) => fn(j)).join(' vs ')}`, s: 5}], [], [B('Código'), B('Cliente'), B('Gerencia'), B('Agente de ventas'), B('Canal'), B('Grupo'), ...F.map((f, j) => B('CAS ' + fn(j))), B('Total CAS')]];
   q.L.slice().sort((a, b) => b.mask - a.mask || b.tot - a.tot).forEach(o => out.push([code(D.dims[cliDim].values[o.i]) || '', clean(D.dims[cliDim].values[o.i]).replace(/^\s*\d+\s*/, ''), cInfo(o.i, 'gerencia'), cInfo(o.i, 'ag de ventas'), cInfo(o.i, 'canal'), sn(o.mask), ...F.map((f, j) => o.cas[j] > 0 ? N(Math.round(o.cas[j])) : 'no compra'), N(Math.round(o.tot))]));
   const blob = xlsxBlob([{name: 'Comparador', rows: out, widths: [10, 40, 20, 28, 16, 50, 14, 14, 14, 12]}]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`Comparador de familias ${sL(S.A).replace('/', '-')}.xlsx`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
