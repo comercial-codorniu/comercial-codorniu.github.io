@@ -1909,7 +1909,7 @@ function famFichaHtml(q) {
   <div class="fhead"><div><span class="stb" style="background:${est[1]}">${est[0]}</span><h3>${esc(me.name)}</h3><div class="tags"><span class="tag">Peso en CAS: <b>${nf1.format(me.pesoA * 100)} %</b></span>${isFinite(me.acumA) ? `<span class="tag">Acumulado: <b>${nf1.format(me.acumA * 100)} %</b></span>` : ''}${FK !== 'sku' ? `<span class="tag">SKU con ventas: <b>${nf0.format(me.skuA)}</b></span>` : ''}${FK !== 'familia' ? tagList(FK === 'sku' ? 'Familia' : 'Familias', famD, FAMS) : ''}${FK !== 'marca' && mkd >= 0 ? tagList(FK === 'sku' ? 'Marca' : 'Marcas', mkd, MK) : ''}</div></div>
   <div class="note">Vendió en ${nf0.format(popcount(bm[0]))} de ${months} meses de ${esc(sL(S.A))}</div></div>
   <div class="fks f8">${kp}</div>
-  <div class="grid2"><div><div class="hd"><h4>Evolución mensual</h4></div><p class="sub">CAS · <i class="sw" style="background:var(--wine)"></i>${esc(sL(S.A))}${hasB ? ` <i class="sw" style="background:var(--prev)"></i>${esc(sL(S.B))}` : ''}</p><div class="fig" style="height:260px"><svg id="famChart"></svg></div>${mrow(0, sL(S.A))}${hasB ? mrow(1, sL(S.B)) : ''}</div>
+  <div class="grid2"><div><div class="hd"><h4>Evolución ${S.famCum ? 'acumulada' : 'mensual'}</h4><div class="seg"><button class="${S.famCum ? '' : 'on'}" data-famcum="0">Mensual</button><button class="${S.famCum ? 'on' : ''}" data-famcum="1">Acumulado</button></div></div><p class="sub">CAS${S.famCum ? ' acumulado desde julio' : ''} · <i class="sw" style="background:var(--wine)"></i>${esc(sL(S.A))}${hasB ? ` <i class="sw" style="background:var(--prev)"></i>${esc(sL(S.B))}` : ''}</p><div class="fig" style="height:260px"><svg id="famChart"></svg></div>${mrow(0, sL(S.A))}${hasB ? mrow(1, sL(S.B)) : ''}</div>
   <div><h4>Por canal</h4><p class="sub">CAS · la raya marca ${hasB ? esc(sL(S.B)) : ''}</p><div class="rk">${chRows.length ? chRows.map(x => { const d = delta(x.a, hasB ? x.b : null, 'cas'); return `<div class="rr" style="cursor:default"><span class="n"></span><span class="nm">${esc(clean(D.dims[chd].values[x.v]))}</span><span class="trk"><b style="width:${Math.max(0, x.a) / chMax * 100}%"></b>${hasB ? `<s style="left:calc(${Math.max(0, x.b) / chMax * 100}% - 1px)"></s>` : ''}</span><span class="val">${fmtS(x.a, 'int')}</span><span class="d ${d.c}">${d.t}</span></div>`; }).join('') : '<p class="empty">Sin ventas con estos filtros</p>'}</div></div></div>
   <div class="grid3">
    ${FK === 'sku' ? `<div><h4>Agentes que más lo venden</h4><p class="sub">CAS ${esc(sL(S.A))} y variación</p><div class="sl">${ag.slice(0, 10).map(x => si(clean(D.dims[agD].values[x.v]), x.a, x.b, 'int')).join('') || '<p class="empty">—</p>'}</div>${ag.length > 10 ? `<p class="note">y ${ag.length - 10} agentes más</p>` : ''}</div>` : `<div><h4>SKU que más venden</h4><p class="sub">CAS ${esc(sL(S.A))} y variación</p><div class="sl">${skCur.slice(0, 10).map(x => si(clean(D.dims[skd].values[x.v]), x.a, x.b, 'int')).join('') || '<p class="empty">—</p>'}</div>${skCur.length > 10 ? `<p class="note">y ${skCur.length - 10} SKU más</p>` : ''}</div>`}
@@ -1989,11 +1989,33 @@ function renderFam() {
   S._fqv = (S._fqv || 0) + 1; $('flst').innerHTML = famListHtml(q);
   mxRender(); csRender(); cpRender();
 }
-function drawFamChart() { const svg = $('famChart'); if (!svg || !S._famMon) return; drawBarsTo(svg, S.B >= 0 ? S._famMon : [S._famMon[0]], S.famM === 'fn' ? 'money' : 'int'); }
+function drawFamChart() { const svg = $('famChart'); if (!svg || !S._famMon) return; let ser = S.B >= 0 ? S._famMon : [S._famMon[0]];
+  if (S.famCum) { const sz = [S.A, S.B]; ser = ser.map((a, sd) => { const ms = D.seasons[sz[sd]] ? D.seasons[sz[sd]].months : []; let acc = 0; return a.map((v, i) => { if (!ms.includes(i + 1)) return NaN; acc += v || 0; return acc; }); }); }
+  if (S.famCum) drawLinesTo(svg, ser, 'int'); else drawBarsTo(svg, ser, S.famM === 'fn' ? 'money' : 'int'); }
+function drawLinesTo(svg, ser, k) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const mL = 48, mR = 10, mT = 22, mB = 26, iw = W - mL - mR, ih = H - mT - mB;
+  const all = ser.flat().filter(isFinite); let max = Math.max(0, ...all), min = Math.min(0, ...all); if (max === min) max = min + 1;
+  const step = niceStep((max - min) / 4); max = Math.ceil(max / step) * step; min = Math.floor(min / step) * step;
+  const y = v => mT + ih - (v - min) / (max - min) * ih, bw = iw / 12, col = sd => sd ? 'var(--prev)' : 'var(--wine)';
+  let s = '';
+  for (let t = min; t <= max + step / 2; t += step) s += `<line x1="${mL}" x2="${W - mR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${mL - 6}" y="${y(t) + 4}" text-anchor="end">${esc(lab(t, k))}</text>`;
+  for (let i = 0; i < 12; i++) if (W >= 520 || i % 2 === 0) s += `<text x="${mL + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${MES[i]}</text>`;
+  const ai = ser[0].map(v => isFinite(v)).lastIndexOf(true);
+  [...ser.keys()].reverse().forEach(sd => {
+    const pts = ser[sd].map((v, i) => isFinite(v) ? [mL + i * bw + bw / 2, y(v)] : null).filter(Boolean); if (!pts.length) return;
+    s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col(sd)}" stroke-width="${sd ? 2 : 3}"/>`;
+    const li = ser[sd].map(v => isFinite(v)).lastIndexOf(true), l = pts[pts.length - 1];
+    s += `<circle cx="${l[0]}" cy="${l[1]}" r="4" fill="${col(sd)}"/><text class="bl" x="${Math.min(l[0], W - 40)}" y="${l[1] - 10}" text-anchor="middle" style="fill:${col(sd)};font-weight:700">${esc(lab(ser[sd][li], k))}</text>`;
+    if (sd && ai >= 0 && ai < li && isFinite(ser[sd][ai])) { const px = mL + ai * bw + bw / 2, py = y(ser[sd][ai]); s += `<circle cx="${px}" cy="${py}" r="3.5" fill="${col(sd)}"/><text class="bl" x="${Math.min(px, W - 40)}" y="${py + 18}" text-anchor="middle" style="fill:${col(sd)};font-weight:700">${esc(lab(ser[sd][ai], k))}</text>`; }
+  });
+  svg.innerHTML = s;
+}
 function openFam(v) { S.fam = v; S.fdim = 'familia'; render(); const f = $('fficha'); if (f) f.scrollIntoView({behavior:'smooth', block:'start'}); }
 $('app').addEventListener('click', e => {
   if (S.tab !== 'fam') return; const t = e.target;
   const fm = t.closest('[data-fam-m]'); if (fm) { S.famM = fm.dataset.famM; render(); return; }
+  const fcu = t.closest('[data-famcum]'); if (fcu) { S.famCum = fcu.dataset.famcum === '1'; render(); return; }
   const fdm = t.closest('[data-fdim]'); if (fdm) { S.fdim = fdm.dataset.fdim; render(); return; }
   const fs = t.closest('[data-fs]'); if (fs) { const k = fs.dataset.fs; S.famSort = {k, d: S.famSort.k === k ? -S.famSort.d : (k === 'name' ? 1 : -1)}; $('flst').innerHTML = famListHtml(S._fq); return; }
   const fe = t.closest('[data-fe]'); if (fe) { S.famEst = fe.dataset.fe; $('flst').innerHTML = famListHtml(S._fq); return; }
